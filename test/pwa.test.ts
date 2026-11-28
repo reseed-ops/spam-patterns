@@ -49,9 +49,9 @@ describe('PWA: manifest, service worker, icons', () => {
     assert.equal(m.display, 'standalone');
     assert.equal(m.theme_color, THEME_COLOR);
     assert.equal(m.background_color, BACKGROUND_COLOR);
-    // Both colors come from the existing palette in app.css.
+    // The background color comes from app.css; the map's darkest bin stays navy #204A73 while the theme color is the new logo blue.
     const css = read('public/static/css/app.css');
-    assert.ok(css.includes(`--bin4: ${THEME_COLOR}`) && css.includes(`--canvas: ${BACKGROUND_COLOR}`));
+    assert.ok(css.includes('--bin4: #204A73') && css.includes(`--canvas: ${BACKGROUND_COLOR}`));
     const want = [
       ['192x192', 'any'],
       ['512x512', 'any'],

@@ -11,8 +11,8 @@ export function esc(v: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Browser UI color (site palette: the logo's darkest blue, --bin4). */
-export const THEME_COLOR = '#204A73';
+/** Browser UI color (the new logo blue). */
+export const THEME_COLOR = '#356CE9';
 /** Page background for the installed app's splash screen (--canvas). */
 export const BACKGROUND_COLOR = '#F8FAFC';
 
