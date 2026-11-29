@@ -232,7 +232,7 @@ describe('map v2: view modes, order and skip links', () => {
           for (const m of html.matchAll(/href="#([^"]+)"/g)) assert.ok(have.has(m[1]!), `${view} ${JSON.stringify(sel)}: #${m[1]} missing`);
           for (const m of html.matchAll(/href="\/(?:\?[^"#]*)?#([^"]+)"/g)) {
             // Same-page selections land on the detail heading, which exists once something is selected.
-            assert.ok(['detail-h', 'geo-h'].includes(m[1]!), m[1]);
+            assert.ok(['detail-h', 'geo-h'].includes(m[1]!), m[1]!);
           }
           assert.ok(have.has('geo-h'));
         }
