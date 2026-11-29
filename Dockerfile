@@ -1,4 +1,4 @@
-# Spam Patterns — single supported image. Node 24 runs the TypeScript
+# Spam Patterns — single supported image. Node 25 runs the TypeScript
 # sources directly (type stripping); there is no build step.
 FROM node:25-slim
 ENV NODE_ENV=production
