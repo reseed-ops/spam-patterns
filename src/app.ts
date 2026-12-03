@@ -5,8 +5,10 @@
 // name of unexpected errors go to stderr.
 //
 // Page counter (GET /stats): a GET that renders one of the public HTML pages
-// adds 1 to that page's aggregate total in the page_views table. Only the
-// page path is stored. No IP, user agent, query string, timestamp or
+// adds 1 to that page's aggregate total in the page_views table, and 1 to
+// the request's interface language total (en/es/vi, resolved from ?lang=,
+// anything else counts as en) in lang_views. Only the page path and the
+// language are stored. No IP, user agent, query string, timestamp or
 // per-visitor anything; HEAD, errors, assets, /api/* and /stats are not counted.
 
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
@@ -376,8 +378,9 @@ export function createApp(cfg: Config, opts: AppOptions = {}): App {
     }
 
     if (method === 'GET' || method === 'HEAD') {
-      // Aggregate counter: path only, and only for a GET of a known page.
-      if (method === 'GET' && COUNTED_PAGES.has(path)) countView(db, path);
+      // Aggregate counter: path and interface language only, and only for a
+      // GET of a known page.
+      if (method === 'GET' && COUNTED_PAGES.has(path)) countView(db, path, currentLang());
       switch (path) {
         case '/': {
           const rangeQ = url.searchParams.get('range') ?? '90';
@@ -446,7 +449,7 @@ export function createApp(cfg: Config, opts: AppOptions = {}): App {
       if (m) {
         const p = publicPatterns(db, keys).find((x) => x.id === m[1]) ?? null;
         // Only published patterns are counted, so made-up ids cannot add rows.
-        if (p && method === 'GET') countView(db, path);
+        if (p && method === 'GET') countView(db, path, currentLang());
         return html(res, p ? 200 : 404, patternDetailPage(ctx(), p));
       }
       throw new HttpError(404, 'Not found.');
