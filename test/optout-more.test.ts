@@ -40,6 +40,7 @@ describe('/opt-out: Google and More places to opt out', () => {
         'https://support.google.com/maps/answer/15439776',
         'https://myactivity.google.com/results-about-you',
         'https://support.google.com/websearch/answer/9673730',
+        'https://search.google.com/search-console/remove-outdated-content',
         'https://myadcenter.google.com/',
         'https://myaccount.google.com/activitycontrols',
         'https://myactivity.google.com/product/youtube',

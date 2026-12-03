@@ -1399,7 +1399,14 @@ export interface GuideEntry {
  *   accounts/answer/54068 and 465 (Web & App Activity, auto-delete),
  *   youtube/answer/95725 (YouTube History), accounts/answer/3118687 (Timeline).
  * Location History is now Timeline, so the two are one entry.
+ *
+ * The Refresh Outdated Content entry was added on 2026-12-02 and is NOT
+ * covered by the OPT_OUT_CHECKED check: outbound requests were blocked in
+ * the session that added it. Check OUTDATED_CONTENT_URL answers 200 (and is
+ * the URL Google's help article links to) before release.
  */
+export const OUTDATED_CONTENT_URL = 'https://search.google.com/search-console/remove-outdated-content';
+
 export const GOOGLE_OPT_OUTS: GuideEntry[] = [
   {
     id: 'street-view',
@@ -1418,6 +1425,12 @@ export const GOOGLE_OPT_OUTS: GuideEntry[] = [
     name: 'Remove other personal information from Search',
     text: 'For ID numbers, bank or card numbers, images of your signature or ID, private records or doxxing, send Google a removal request with the URL of each page. Google can only remove the result from Search; the page stays on the website.',
     links: [{ url: 'https://support.google.com/websearch/answer/9673730', label: 'Google Search Help: Remove my private info' }],
+  },
+  {
+    id: 'outdated',
+    name: 'Refresh a result that is out of date',
+    text: 'If the page itself has already changed or been taken down but Google still shows the old version, ask Google to refresh it with its Refresh Outdated Content tool. Enter the URL of the page.',
+    links: [{ url: OUTDATED_CONTENT_URL, label: 'Google: Refresh Outdated Content' }],
   },
   {
     id: 'ad-center',
@@ -1659,6 +1672,83 @@ ${KEEP_OFF.map((e) => guideEntryItem('keep', e)).join('\n')}
 <p class="meta" id="recheck-note" hidden>${t('The calendar file is made in your browser from today’s date. Nothing is sent to this site or stored.')}</p>`;
 }
 
+// ---------------- Start here: find your own listings (+ in-browser findings list) ----------------
+
+function startHereSection(): string {
+  return `<h2 id="start">${t('Start here: find your own listings')}</h2>
+<p>${t('Before you ask anyone to remove anything, find out where you are listed. Search for each of these on its own, in a search engine and on the people-search sites below:')}</p>
+<ul>
+<li>${t('Your full name and your city')}</li>
+<li>${t('Your home address, in quotes')}</li>
+<li>${t('Usernames you have used, including old ones')}</li>
+<li>${t('Your email addresses')}</li>
+<li>${t('Phone numbers you have had, including old ones')}</li>
+</ul>
+<p class="notice notice-info">${t('<strong>A username match is only a lead.</strong> Other people use the same names. Check that a profile is really yours before you treat it as yours.')}</p>
+<p>${t('When you find a listing, save its URL. That is the first item on your cleanup list, and the email builder below asks for it.')}</p>
+<h3 id="tracker">${t('Your findings list')}</h3>
+<p>${t('Note each listing as you find it. Each row’s next check is three months after the date you checked it, the same as the reminder at the end of this page.')}</p>
+<p class="meta">${t('This list is kept only in this browser, on this device. Nothing is sent to this site, and there is no account. Clearing this browser’s data for the site erases it.')}</p>
+<noscript><p class="notice notice-info">${t('The findings list needs JavaScript. You can keep the same notes on paper or in a spreadsheet: site, URL, data exposed, removal route and date checked.')}</p></noscript>
+<div id="tracker-app" hidden>
+<div class="field">
+<label for="t-site">${t('Site')}</label>
+<input id="t-site" type="text" autocomplete="off" maxlength="100" aria-describedby="e-t-site">
+<p class="field-error" id="e-t-site" hidden></p>
+</div>
+<div class="field">
+<label for="t-url">${t('URL of the listing <span class="optional">(optional)</span>')}</label>
+<input id="t-url" type="text" inputmode="url" autocomplete="off" maxlength="300" aria-describedby="e-t-url">
+<p class="field-error" id="e-t-url" hidden></p>
+</div>
+<div class="field">
+<label for="t-data">${t('Data exposed <span class="optional">(optional)</span>')}</label>
+<p class="help" id="h-t-data">${t('For example: address, phone number, relatives.')}</p>
+<input id="t-data" type="text" autocomplete="off" maxlength="200" aria-describedby="h-t-data">
+</div>
+<div class="field">
+<label for="t-route">${t('Removal route <span class="optional">(optional)</span>')}</label>
+<p class="help" id="h-t-route">${t('For example: web form, email, Google removal request.')}</p>
+<input id="t-route" type="text" autocomplete="off" maxlength="200" aria-describedby="h-t-route">
+</div>
+<div class="field">
+<label for="t-date">${t('Date checked')}</label>
+<input id="t-date" type="date" aria-describedby="e-t-checked">
+<p class="field-error" id="e-t-checked" hidden></p>
+</div>
+<p><button class="btn btn-primary" type="button" id="t-add">${t('Add to my list')}</button> <span class="meta" id="t-status" role="status"></span></p>
+<p class="notice notice-info" id="t-unsaved" hidden></p>
+<p class="meta" id="t-empty">${t('Nothing on your list yet.')}</p>
+<ul class="script-list" id="t-list"></ul>
+</div>`;
+}
+
+// ---------------- After removal: AI chats, asking companies, data already out ----------------
+
+function aiHistorySection(): string {
+  return `<h2 id="ai-history">${t('Review your AI chat history')}</h2>
+<p>${t('If you ever pasted a password, an API key or another secret into a chat with an AI assistant, change the password or revoke the key first, before anything else.')}</p>
+<p>${t('Then deal with the conversations. Use the service’s own data export or privacy portal, not a third-party tool; ChatGPT’s data export is one example. Open the export on your own computer and read it there, then delete the chats you no longer want in the service itself.')}</p>
+<p class="notice notice-info">${t('<strong>Keep the export to yourself.</strong> Do not upload it anywhere, and keep it out of any folder an AI agent or coding assistant can read: it holds the same secrets you are cleaning up.')}</p>`;
+}
+
+function askDeletedSection(): string {
+  return `<h2 id="ask-deleted">${t('Ask companies what they deleted')}</h2>
+<p>${t('For old accounts you can name, ask the company directly. Find its official privacy contact in its own privacy policy, not in an ad or a forum post, and ask three things: what data it deleted, what it still keeps, and why.')}</p>
+<p>${t('Name a privacy law only if it covers you: the right to erasure under the EU’s GDPR, or the right to delete under California’s CCPA. Elsewhere, send a plain request.')}</p>
+<p>${t('Keep proof that the company received your request: the sent email with its date, a confirmation number, or a screenshot of the form’s confirmation page.')}</p>`;
+}
+
+function exposedSection(): string {
+  return `<h2 id="exposed">${t('Deal with what is already exposed')}</h2>
+<p>${t('Removal cuts down what can be found from now on. It does not reach copies that were already taken. For those, act at the account or at whoever issued the card or key:')}</p>
+<ul>
+<li>${t('<strong>A password or an API key:</strong> change the password, or revoke the key and issue a new one. Then check the account’s recent activity for sign-ins, purchases or changes you do not recognize.')}</li>
+<li>${t('<strong>A copy of your ID:</strong> ask the company that holds it what it is required to keep, and ask it to delete the copy where the law allows.')}</li>
+<li>${t('<strong>Payment cards:</strong> remove saved cards from shops and services you no longer use. If you suspect fraud, contact the card issuer through the number on your card or its official app, not through a link or number in a message.')}</li>
+</ul>`;
+}
+
 function guideEntryItem(prefix: string, e: GuideEntry): string {
   const links = e.links.map((l) => `<a href="${esc(l.url)}">${esc(t(l.label))}</a>`).join('<br>');
   const email = e.email ? t('<dt>Email</dt><dd>{link}</dd>', { link: `<a href="mailto:${esc(e.email)}">${esc(e.email)}</a>` }) : '';
@@ -1781,6 +1871,8 @@ export function optOutPage(ctx: PageCtx): string {
 <p class="notice notice-info">${t('<strong>Use a secondary email address.</strong> These sites send confirmation messages. A secondary address keeps them, and anything that follows, out of your main inbox.')}</p>
 <p>${t('<strong>In California:</strong> the state’s <a href="{url}">Delete Request and Opt-out Platform (DROP)</a>, run by the California Privacy Protection Agency, lets you send one deletion request to every registered data broker (over 600) at once.', { url: esc(DROP_URL) })}</p>
 
+${startHereSection()}
+
 <h2 id="builder">${t('Write the email')}</h2>
 <p><strong>${esc(t(OPT_OUT_PRIVACY_LINE))}</strong></p>
 ${englishEmailNote}<noscript><p class="notice notice-info">${t('The email builder needs JavaScript. You can still use the addresses and forms in the list below.')}</p></noscript>
@@ -1863,6 +1955,12 @@ ${MORE_OPT_OUTS.map((e) => guideEntryItem('more', e)).join('\n')}
 </ul>
 <p class="meta">${t('LG and Roku TV settings, Meta (Facebook) ad settings and Bing’s removal request could not be checked automatically, so we do not list them here.')}</p>
 
+${aiHistorySection()}
+
+${askDeletedSection()}
+
+${exposedSection()}
+
 ${keepOffSection()}
 
 <p class="meta">${t('This page collects no information and links only to the sites named. Routes checked {date}; each site sets its own process and can change it. For spam texts, <a href="/report">file a report here</a> and forward the original to <strong>7726</strong>.', { date: esc(fmtDay(OPT_OUT_CHECKED)) })}</p>
@@ -1873,7 +1971,7 @@ ${keepOffSection()}
     body,
     hero,
     demo: ctx.cfg.intakeMode === 'demo',
-    scripts: ['/static/js/optout.js'],
+    scripts: ['/static/js/optout.js', '/static/js/tracker.js'],
     description: t('How to get your listing off the major people-search sites, with an email builder that runs in your browser, and the limits of opting out.'),
   });
 }

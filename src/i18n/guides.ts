@@ -680,6 +680,135 @@ export const DICT_GUIDES: Dict = {
   'Web form: {url}': { es: 'Formulario web: {url}', vi: 'Biểu mẫu web: {url}' },
   'Phone: {phone}': { es: 'Teléfono: {phone}', vi: 'Điện thoại: {phone}' },
 
+  // ---- /opt-out: Google, Refresh Outdated Content (GOOGLE_OPT_OUTS) ----
+  'Refresh a result that is out of date': {
+    es: 'Actualizar un resultado desactualizado',
+    vi: 'Cập nhật một kết quả đã lỗi thời',
+  },
+  'If the page itself has already changed or been taken down but Google still shows the old version, ask Google to refresh it with its Refresh Outdated Content tool. Enter the URL of the page.': {
+    es: 'Si la página ya cambió o se quitó, pero Google todavía muestra la versión anterior, pídale a Google que la actualice con su herramienta Refresh Outdated Content (actualizar contenido desactualizado). Escriba la URL de la página.',
+    vi: 'Nếu bản thân trang đã thay đổi hoặc đã bị gỡ nhưng Google vẫn hiển thị phiên bản cũ, hãy yêu cầu Google cập nhật bằng công cụ Refresh Outdated Content (cập nhật nội dung lỗi thời). Nhập URL của trang đó.',
+  },
+  'Google: Refresh Outdated Content': {
+    es: 'Google: Refresh Outdated Content (actualizar contenido desactualizado)',
+    vi: 'Google: Refresh Outdated Content (cập nhật nội dung lỗi thời)',
+  },
+
+  // ---- /opt-out: Start here and the findings list (startHereSection; tracker.js has its own L10N) ----
+  'Start here: find your own listings': {
+    es: 'Empiece aquí: encuentre sus propias fichas',
+    vi: 'Bắt đầu từ đây: tìm hồ sơ của chính bạn',
+  },
+  'Before you ask anyone to remove anything, find out where you are listed. Search for each of these on its own, in a search engine and on the people-search sites below:': {
+    es: 'Antes de pedirle a nadie que quite algo, averigüe dónde aparece. Busque cada uno de estos datos por separado, en un buscador y en los sitios de búsqueda de personas que aparecen abajo:',
+    vi: 'Trước khi yêu cầu ai gỡ bất cứ thứ gì, hãy tìm xem thông tin của bạn đang xuất hiện ở đâu. Tìm từng mục dưới đây riêng lẻ, trên công cụ tìm kiếm và trên các trang tra cứu thông tin cá nhân được liệt kê bên dưới:',
+  },
+  'Your full name and your city': { es: 'Su nombre completo y su ciudad', vi: 'Họ tên đầy đủ và thành phố của bạn' },
+  'Your home address, in quotes': { es: 'Su dirección, entre comillas', vi: 'Địa chỉ nhà của bạn, đặt trong dấu ngoặc kép' },
+  'Usernames you have used, including old ones': {
+    es: 'Los nombres de usuario que ha usado, también los antiguos',
+    vi: 'Các tên người dùng bạn từng dùng, kể cả tên cũ',
+  },
+  'Your email addresses': { es: 'Sus direcciones de correo electrónico', vi: 'Các địa chỉ email của bạn' },
+  'Phone numbers you have had, including old ones': {
+    es: 'Los números de teléfono que ha tenido, también los antiguos',
+    vi: 'Các số điện thoại bạn từng dùng, kể cả số cũ',
+  },
+  '<strong>A username match is only a lead.</strong> Other people use the same names. Check that a profile is really yours before you treat it as yours.': {
+    es: '<strong>Que coincida un nombre de usuario es solo una pista.</strong> Otras personas usan los mismos nombres. Compruebe que un perfil es realmente suyo antes de tratarlo como suyo.',
+    vi: '<strong>Trùng tên người dùng chỉ là một manh mối.</strong> Người khác cũng có thể dùng cùng tên. Hãy kiểm tra xem hồ sơ có thật sự là của bạn không trước khi coi đó là hồ sơ của mình.',
+  },
+  'When you find a listing, save its URL. That is the first item on your cleanup list, and the email builder below asks for it.': {
+    es: 'Cuando encuentre una ficha, guarde su URL. Es lo primero de su lista de limpieza, y el generador de correos de abajo se la pide.',
+    vi: 'Khi tìm thấy một hồ sơ, hãy lưu lại URL của nó. Đó là mục đầu tiên trong danh sách cần dọn dẹp, và công cụ soạn email bên dưới sẽ hỏi URL này.',
+  },
+  'Your findings list': { es: 'Su lista de hallazgos', vi: 'Danh sách những gì bạn tìm thấy' },
+  'Note each listing as you find it. Each row’s next check is three months after the date you checked it, the same as the reminder at the end of this page.': {
+    es: 'Anote cada ficha a medida que la encuentre. La próxima revisión de cada fila es tres meses después de la fecha en que la revisó, igual que el recordatorio al final de esta página.',
+    vi: 'Ghi lại từng hồ sơ khi bạn tìm thấy. Lần kiểm tra tới của mỗi dòng là ba tháng sau ngày bạn kiểm tra, giống như lời nhắc ở cuối trang này.',
+  },
+  'This list is kept only in this browser, on this device. Nothing is sent to this site, and there is no account. Clearing this browser’s data for the site erases it.': {
+    es: 'Esta lista se guarda solo en este navegador, en este dispositivo. No se envía nada a este sitio y no hay ninguna cuenta. Si borra los datos de este sitio en el navegador, la lista se borra.',
+    vi: 'Danh sách này chỉ được lưu trong trình duyệt này, trên thiết bị này. Không có gì được gửi đến trang này, và không cần tài khoản. Xóa dữ liệu của trang này trong trình duyệt sẽ xóa danh sách.',
+  },
+  'The findings list needs JavaScript. You can keep the same notes on paper or in a spreadsheet: site, URL, data exposed, removal route and date checked.': {
+    es: 'La lista de hallazgos necesita JavaScript. Puede anotar lo mismo en papel o en una hoja de cálculo: sitio, URL, datos expuestos, vía para quitarla y fecha de revisión.',
+    vi: 'Danh sách này cần JavaScript. Bạn có thể ghi những thông tin tương tự ra giấy hoặc vào bảng tính: trang, URL, dữ liệu bị lộ, cách gỡ và ngày kiểm tra.',
+  },
+  Site: { es: 'Sitio', vi: 'Trang' },
+  'URL of the listing <span class="optional">(optional)</span>': {
+    es: 'URL de la ficha <span class="optional">(opcional)</span>',
+    vi: 'URL của hồ sơ <span class="optional">(không bắt buộc)</span>',
+  },
+  'Data exposed <span class="optional">(optional)</span>': {
+    es: 'Datos expuestos <span class="optional">(opcional)</span>',
+    vi: 'Dữ liệu bị lộ <span class="optional">(không bắt buộc)</span>',
+  },
+  'For example: address, phone number, relatives.': {
+    es: 'Por ejemplo: dirección, número de teléfono, familiares.',
+    vi: 'Ví dụ: địa chỉ, số điện thoại, người thân.',
+  },
+  'Removal route <span class="optional">(optional)</span>': {
+    es: 'Vía para quitarla <span class="optional">(opcional)</span>',
+    vi: 'Cách gỡ <span class="optional">(không bắt buộc)</span>',
+  },
+  'For example: web form, email, Google removal request.': {
+    es: 'Por ejemplo: formulario web, correo electrónico, solicitud de eliminación a Google.',
+    vi: 'Ví dụ: biểu mẫu web, email, yêu cầu gỡ gửi Google.',
+  },
+  'Date checked': { es: 'Fecha de revisión', vi: 'Ngày kiểm tra' },
+  'Add to my list': { es: 'Agregar a mi lista', vi: 'Thêm vào danh sách' },
+  'Nothing on your list yet.': { es: 'Su lista todavía está vacía.', vi: 'Danh sách của bạn chưa có gì.' },
+
+  // ---- /opt-out: Review your AI chat history (aiHistorySection) ----
+  'Review your AI chat history': { es: 'Revise su historial de chats con IA', vi: 'Xem lại lịch sử trò chuyện với AI' },
+  'If you ever pasted a password, an API key or another secret into a chat with an AI assistant, change the password or revoke the key first, before anything else.': {
+    es: 'Si alguna vez pegó una contraseña, una clave de API u otro dato secreto en un chat con un asistente de IA, cambie la contraseña o revoque la clave primero, antes que nada.',
+    vi: 'Nếu bạn từng dán mật khẩu, khóa API hay một thông tin bí mật khác vào cuộc trò chuyện với trợ lý AI, hãy đổi mật khẩu hoặc thu hồi khóa trước tiên, trước mọi việc khác.',
+  },
+  'Then deal with the conversations. Use the service’s own data export or privacy portal, not a third-party tool; ChatGPT’s data export is one example. Open the export on your own computer and read it there, then delete the chats you no longer want in the service itself.': {
+    es: 'Después ocúpese de las conversaciones. Use la exportación de datos o el portal de privacidad del propio servicio, no una herramienta de terceros; la exportación de datos de ChatGPT es un ejemplo. Abra la exportación en su propia computadora y revísela allí; luego borre en el propio servicio los chats que ya no quiera.',
+    vi: 'Sau đó hãy xử lý các cuộc trò chuyện. Dùng chức năng xuất dữ liệu hoặc cổng quyền riêng tư của chính dịch vụ đó, không dùng công cụ của bên thứ ba; chức năng xuất dữ liệu của ChatGPT là một ví dụ. Mở tệp xuất trên máy tính của bạn và đọc ở đó, rồi xóa ngay trong dịch vụ những cuộc trò chuyện bạn không muốn giữ.',
+  },
+  '<strong>Keep the export to yourself.</strong> Do not upload it anywhere, and keep it out of any folder an AI agent or coding assistant can read: it holds the same secrets you are cleaning up.': {
+    es: '<strong>No comparta la exportación.</strong> No la suba a ningún sitio y manténgala fuera de cualquier carpeta que pueda leer un agente de IA o un asistente de programación: contiene los mismos secretos que está limpiando.',
+    vi: '<strong>Giữ tệp xuất cho riêng bạn.</strong> Đừng tải lên bất cứ đâu, và đừng để trong thư mục mà một tác tử AI hay trợ lý lập trình có thể đọc: tệp đó chứa chính những bí mật bạn đang dọn dẹp.',
+  },
+
+  // ---- /opt-out: Ask companies what they deleted (askDeletedSection) ----
+  'Ask companies what they deleted': { es: 'Pregunte a las empresas qué borraron', vi: 'Hỏi các công ty họ đã xóa những gì' },
+  'For old accounts you can name, ask the company directly. Find its official privacy contact in its own privacy policy, not in an ad or a forum post, and ask three things: what data it deleted, what it still keeps, and why.': {
+    es: 'Para las cuentas antiguas que recuerde, pregúntele directamente a la empresa. Busque su contacto oficial de privacidad en su propia política de privacidad, no en un anuncio ni en un foro, y pregunte tres cosas: qué datos borró, cuáles conserva todavía y por qué.',
+    vi: 'Với những tài khoản cũ mà bạn nhớ tên, hãy hỏi thẳng công ty. Tìm đầu mối liên hệ chính thức về quyền riêng tư trong chính sách quyền riêng tư của họ, không tìm qua quảng cáo hay bài đăng trên diễn đàn, và hỏi ba điều: họ đã xóa dữ liệu nào, còn giữ dữ liệu nào, và vì sao.',
+  },
+  'Name a privacy law only if it covers you: the right to erasure under the EU’s GDPR, or the right to delete under California’s CCPA. Elsewhere, send a plain request.': {
+    es: 'Mencione una ley de privacidad solo si le ampara: el derecho de supresión del RGPD (GDPR) de la UE, o el derecho a eliminar de la CCPA de California. En otros lugares, envíe una solicitud sencilla.',
+    vi: 'Chỉ viện dẫn luật về quyền riêng tư nếu luật đó áp dụng cho bạn: quyền được xóa theo GDPR của EU, hoặc quyền yêu cầu xóa theo CCPA của California. Ở nơi khác, hãy gửi một yêu cầu đơn giản.',
+  },
+  'Keep proof that the company received your request: the sent email with its date, a confirmation number, or a screenshot of the form’s confirmation page.': {
+    es: 'Guarde una prueba de que la empresa recibió su solicitud: el correo enviado con su fecha, un número de confirmación o una captura de la página de confirmación del formulario.',
+    vi: 'Giữ bằng chứng rằng công ty đã nhận yêu cầu của bạn: email đã gửi kèm ngày gửi, mã xác nhận, hoặc ảnh chụp màn hình trang xác nhận của biểu mẫu.',
+  },
+
+  // ---- /opt-out: Deal with what is already exposed (exposedSection) ----
+  'Deal with what is already exposed': { es: 'Qué hacer con lo que ya quedó expuesto', vi: 'Xử lý những gì đã bị lộ' },
+  'Removal cuts down what can be found from now on. It does not reach copies that were already taken. For those, act at the account or at whoever issued the card or key:': {
+    es: 'Quitar sus datos reduce lo que se puede encontrar de ahora en adelante. No alcanza a las copias que ya se hicieron. Para esas, actúe en la cuenta o ante quien emitió la tarjeta o la clave:',
+    vi: 'Việc gỡ bỏ giúp giảm những gì có thể bị tìm thấy từ nay về sau. Nó không với tới các bản sao đã bị lấy đi. Với những bản sao đó, hãy xử lý tại tài khoản hoặc với bên đã cấp thẻ hay khóa:',
+  },
+  '<strong>A password or an API key:</strong> change the password, or revoke the key and issue a new one. Then check the account’s recent activity for sign-ins, purchases or changes you do not recognize.': {
+    es: '<strong>Una contraseña o una clave de API:</strong> cambie la contraseña, o revoque la clave y emita una nueva. Después revise la actividad reciente de la cuenta en busca de inicios de sesión, compras o cambios que no reconozca.',
+    vi: '<strong>Mật khẩu hoặc khóa API:</strong> đổi mật khẩu, hoặc thu hồi khóa và tạo khóa mới. Sau đó kiểm tra hoạt động gần đây của tài khoản xem có lần đăng nhập, giao dịch mua hay thay đổi nào bạn không nhận ra không.',
+  },
+  '<strong>A copy of your ID:</strong> ask the company that holds it what it is required to keep, and ask it to delete the copy where the law allows.': {
+    es: '<strong>Una copia de su identificación:</strong> pregunte a la empresa que la tiene qué está obligada a conservar, y pídale que borre la copia cuando la ley lo permita.',
+    vi: '<strong>Bản sao giấy tờ tùy thân:</strong> hỏi công ty đang giữ bản sao đó xem họ bắt buộc phải lưu giữ những gì, và yêu cầu họ xóa bản sao khi luật cho phép.',
+  },
+  '<strong>Payment cards:</strong> remove saved cards from shops and services you no longer use. If you suspect fraud, contact the card issuer through the number on your card or its official app, not through a link or number in a message.': {
+    es: '<strong>Tarjetas de pago:</strong> quite las tarjetas guardadas en tiendas y servicios que ya no usa. Si sospecha un fraude, comuníquese con el emisor de la tarjeta por el número que aparece en ella o por su aplicación oficial, no por un enlace o número que le llegue en un mensaje.',
+    vi: '<strong>Thẻ thanh toán:</strong> xóa các thẻ đã lưu ở cửa hàng và dịch vụ bạn không còn dùng. Nếu nghi ngờ gian lận, hãy liên hệ bên phát hành thẻ qua số điện thoại in trên thẻ hoặc ứng dụng chính thức của họ, không qua đường liên kết hay số điện thoại trong tin nhắn.',
+  },
+
   // ---- /scams ----
   'Common scams, by medium': { es: 'Estafas comunes, por medio', vi: 'Các kiểu lừa đảo phổ biến, theo kênh' },
   'The same few tricks show up again and again: something urgent, a link or number to use right now, and a request for money, a code or a login. Here is what the common ones look like on each channel.': {
@@ -827,6 +956,7 @@ export const KEEP_GUIDES: string[] = [
   'Results about you',
   'Have I Been Pwned',
   'Request Removal',
+  'Refresh Outdated Content',
   // The English email format inside the AI assistant prompt on /opt-out
   // (AI_EMAIL_TEMPLATE; the emails go to US companies, so they stay English).
   'Request to suppress/remove my personal information',
