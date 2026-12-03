@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { CATEGORY_VALUES } from './categories.ts';
+import { LANGS, parseLang, type Lang } from './i18n.ts';
 
 export type DB = DatabaseSync;
 
@@ -129,6 +130,13 @@ function migrate(db: DB): void {
       path  TEXT PRIMARY KEY,
       views INTEGER NOT NULL
     ) STRICT;
+    -- The same views, totalled by interface language (en/es/vi, from ?lang=).
+    -- One row per language; nothing about a visitor. Started at zero when
+    -- added (no backfill). See countView().
+    CREATE TABLE IF NOT EXISTS lang_views (
+      lang  TEXT PRIMARY KEY CHECK (lang IN ('en','es','vi')),
+      views INTEGER NOT NULL
+    ) STRICT;
   `);
   db.prepare('INSERT OR IGNORE INTO meta(key, value) VALUES (?, ?)').run('schema_version', String(SCHEMA_VERSION));
 }
@@ -165,15 +173,26 @@ export function tx<T>(db: DB, fn: () => T): T {
   }
 }
 
-/** Add one view to a page's aggregate total. The path is the only thing stored. */
-export function countView(db: DB, path: string): void {
-  db.prepare('INSERT INTO page_views(path, views) VALUES (?, 1) ON CONFLICT(path) DO UPDATE SET views = views + 1').run(path);
+/**
+ * Add one view to a page's aggregate total and to its language's total.
+ * The path and the language (en, es or vi; anything else counts as en) are
+ * the only things stored. Both rows move in one transaction, so the
+ * language totals always add up to views.
+ */
+export function countView(db: DB, path: string, lang: unknown = 'en'): void {
+  const l = parseLang(lang);
+  tx(db, () => {
+    db.prepare('INSERT INTO page_views(path, views) VALUES (?, 1) ON CONFLICT(path) DO UPDATE SET views = views + 1').run(path);
+    db.prepare('INSERT INTO lang_views(lang, views) VALUES (?, 1) ON CONFLICT(lang) DO UPDATE SET views = views + 1').run(l);
+  });
 }
 
 export interface Stats {
   views: number;
   completes: number;
   pages: Record<string, number>;
+  /** Views by interface language; always has en, es and vi, and sums to views. */
+  langs: Record<Lang, number>;
 }
 
 /**
@@ -190,7 +209,11 @@ export function readStats(db: DB): Stats {
     views += Number(r.views);
   }
   const completes = Number((db.prepare('SELECT COUNT(*) AS n FROM reports WHERE counted = 1').get() as { n: number }).n);
-  return { views, completes, pages };
+  const langs = Object.fromEntries(LANGS.map((l) => [l, 0])) as Record<Lang, number>;
+  for (const r of db.prepare('SELECT lang, views FROM lang_views').all() as Array<{ lang: string; views: number }>) {
+    if ((LANGS as readonly string[]).includes(r.lang)) langs[r.lang as Lang] = Number(r.views);
+  }
+  return { views, completes, pages, langs };
 }
 
 /** Expire internal sender tokens after the configured TTL. */
