@@ -14,7 +14,9 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import vm from 'node:vm';
-import { OUTDATED_CONTENT_URL } from '../src/pages.ts';
+import { ENTRIES } from '../src/optout-data.ts';
+
+const OUTDATED_CONTENT_URL = ENTRIES.find((e) => e.id === 'google-outdated')!.official_url!;
 import { get, startServer, type TestServer } from './helpers.ts';
 
 const SRC = readFileSync(new URL('../public/static/js/tracker.js', import.meta.url), 'utf8');
@@ -149,10 +151,10 @@ describe('/opt-out: new sections', () => {
   before(async () => (s = await startServer()));
   after(() => s.close());
 
-  it('order: limits, start here (with the findings list), builder; then more, the three new sections, keep-off', async () => {
+  it('order: directory and generators, then start here (with the listings tracker), the three after-removal sections, keep-off', async () => {
     const { text } = await get(s.base, '/opt-out');
     const at = (id: string) => text.indexOf(`<h2 id="${id}">`);
-    const ids = ['limits', 'start', 'builder', 'ai', 'sites', 'more', 'ai-history', 'ask-deleted', 'exposed', 'keep-off'];
+    const ids = ['directory', 'builder', 'ai', 'start', 'ai-history', 'ask-deleted', 'exposed', 'keep-off'];
     for (let i = 1; i < ids.length; i++) assert.ok(at(ids[i - 1]!) > 0 && at(ids[i]!) > at(ids[i - 1]!), `${ids[i - 1]} before ${ids[i]}`);
     const start = section(text, 'start');
     for (const id of ['tracker', 'tracker-app', 't-site', 't-url', 't-data', 't-route', 't-date', 't-add', 't-list', 't-status']) assert.ok(start.includes(`id="${id}"`), id);
@@ -161,15 +163,16 @@ describe('/opt-out: new sections', () => {
     assert.match(start, /A username match is only a lead/);
     assert.match(start, /save its URL/);
     assert.match(start, /three months after the date you checked it, the same as the reminder at the end of this page/);
+    assert.match(start, /This is separate from your opt-out progress above/);
+    assert.match(start, /it stores what you type here, including listing URLs/);
     assert.match(start, /Nothing is sent to this site, and there is no account/);
     for (const q of ['full name and your city', 'home address, in quotes', 'Usernames', 'email addresses', 'Phone numbers']) assert.ok(start.includes(q), q);
   });
 
-  it('the Google section has the Refresh Outdated Content entry with the official tool URL', async () => {
+  it('the directory has the Refresh Outdated Content entry with the official tool URL', async () => {
     assert.equal(OUTDATED_CONTENT_URL, 'https://search.google.com/search-console/remove-outdated-content');
-    const google = section((await get(s.base, '/opt-out')).text, 'google');
-    assert.ok(google.includes(`<li id="google-outdated"><h3>Refresh a result that is out of date</h3>`));
-    assert.ok(google.includes(`<a href="${OUTDATED_CONTENT_URL}">Google: Refresh Outdated Content</a>`));
+    const row = /<tr id="org-google-outdated"[\s\S]*?<\/tr>/.exec((await get(s.base, '/opt-out')).text)![0];
+    assert.ok(row.includes(`<a href="${OUTDATED_CONTENT_URL}" rel="noopener noreferrer">Google: Refresh Outdated Content</a>`));
   });
 
   it('the three new sections say what was asked, and add no Have I Been Pwned, Optery or Hermes', async () => {
@@ -190,7 +193,7 @@ describe('/opt-out: new sections', () => {
     assert.match(exp, /contact the card issuer/);
     for (const html of [ai, ask, exp, section(text, 'start')]) {
       assert.ok(!/haveibeenpwned|Have I Been Pwned/.test(html), 'HIBP is linked only once, in keep-off');
-      assert.ok(!/<a\s/.test(html), 'no new links in these sections');
+      assert.ok(!/<a\s(?![^>]*href="#)/.test(html), 'no external links in these sections (in-page links only)');
     }
     assert.equal(text.split('https://haveibeenpwned.com/').length - 1, 1, 'HIBP linked once on the page');
     assert.ok(!/Optery|Hermes|AAIP|25\.326/i.test(text));
@@ -201,7 +204,7 @@ describe('/opt-out: new sections', () => {
       const { text } = await get(s.base, `/opt-out?lang=${lang}`);
       for (const [id, h] of Object.entries(HEADINGS[lang])) assert.ok(text.includes(`<h2 id="${id}">${h}</h2>`), `${lang} ${id}`);
       for (const h of Object.values(HEADINGS.en)) assert.ok(!text.includes(h), `no English heading ${h}`);
-      assert.ok(text.includes(`<a href="${OUTDATED_CONTENT_URL}">Google: Refresh Outdated Content (`), 'translated link label keeps the tool name');
+      assert.ok(text.includes(`<a href="${OUTDATED_CONTENT_URL}" rel="noopener noreferrer">Google: Refresh Outdated Content (`), 'translated link label keeps the tool name');
       assert.ok(!text.includes('Refresh a result that is out of date'));
     });
   }
@@ -248,7 +251,7 @@ describe('browser: /opt-out findings list', { skip }, () => {
           assert.equal(await page.isVisible(`h2#${id}`), true, id);
           assert.equal((await page.textContent(`h2#${id}`))!.trim(), HEADINGS[lang][id as keyof (typeof HEADINGS)['en']]);
         }
-        assert.equal(await page.getAttribute('#google-outdated a', 'href'), OUTDATED_CONTENT_URL);
+        assert.equal(await page.getAttribute('#org-google-outdated .dir-link a', 'href'), OUTDATED_CONTENT_URL);
         assert.equal(await page.isVisible('#t-empty'), true);
         assert.match(await page.inputValue('#t-date'), /^\d{4}-\d{2}-\d{2}$/, 'date checked defaults to today');
 

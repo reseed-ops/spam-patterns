@@ -103,7 +103,9 @@ describe('main nav: folder tabs', () => {
   for (const [current] of LINKS) {
     it(`${current}: no Menu button, toggle or collapsible nav anywhere on the page`, async () => {
       const { text } = await get(s.base, current);
-      assert.ok(!/<(details|summary)\b/i.test(text), 'no <details>/<summary>');
+      // Content may use <details> (the opt-out directory's row details); navigation may not.
+      const navs = [text.slice(text.indexOf('<header'), text.indexOf('</header>')), ...[...text.matchAll(/<nav\b[\s\S]*?<\/nav>/g)].map((m) => m[0])];
+      for (const n of navs) assert.ok(!/<(details|summary)\b/i.test(n), 'no <details>/<summary> in the header or any nav');
       assert.ok(!/>\s*Menu\s*</.test(text), 'no element whose text is "Menu"');
       assert.ok(!/aria-expanded|aria-controls|nav-toggle|menu-toggle/i.test(text), 'no toggle attributes or classes');
       const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));

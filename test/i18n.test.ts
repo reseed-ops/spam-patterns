@@ -198,10 +198,9 @@ describe('i18n pages', () => {
     assert.ok(home.includes('>Reportar un mensaje de spam</a>'), 'header button');
     assert.ok(home.includes('<a href="/patterns?lang=es">Patrones</a>'), 'nav keeps ?lang=es');
     const opt = (await get(s.base, '/opt-out?lang=es')).text;
-    assert.ok(opt.includes('<h1>Darse de baja de los sitios de búsqueda de personas</h1>'));
-    assert.ok(opt.includes('>Redactar el correo</h2>'), 'email builder heading');
-    assert.ok(opt.includes('id="o-build">Redactar mi correo</button>'), 'email builder button');
-    assert.ok(!opt.includes('<h1>Opt out of people-search sites</h1>'));
+    assert.ok(opt.includes('<h1>Centro para eliminar datos personales y darse de baja</h1>'));
+    assert.ok(opt.includes('<h2 id="builder">Generador de correos</h2>'), 'email generator heading');
+    assert.ok(!opt.includes('<h1>Personal Data Removal &amp; Opt-Out Center</h1>'));
   });
 
   it('?lang=vi renders Vietnamese on the home page and on /scams', async () => {

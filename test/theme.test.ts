@@ -245,7 +245,7 @@ describe('theme toggle and initializer on every page', () => {
   });
   it('the service worker precaches theme.js and its revision is bumped', () => {
     const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-    assert.match(sw, /var CACHE_REV = 14;/);
+    assert.ok(Number(/var CACHE_REV = (\d+);/.exec(sw)![1]) >= 14, 'bumped for the dark theme (14) or later');
     assert.match(sw, /'\/static\/js\/theme\.js',/);
   });
 });
@@ -314,6 +314,7 @@ describe('dark theme tokens (dual-theme kit)', () => {
     ['#B5D3FF', 'tab-active', 'current tab'], ['#A9CDFF', 'seg-active', 'current view switch'], ['text', 'tint-blue', 'detail panel'], ['text', 'tint', 'samples'],
     ['#FFFFFF', '#2458B5', 'primary button'], ['#FFFFFF', '#194795', 'hovered primary button'], ['#FFFFFF', '#B02A2A', 'danger button'],
     ['err', 'err-bg', 'error notice'], ['err', 'surface', 'field error'], ['ok', 'ok-bg', 'success notice'], ['warn', 'warn-bg', 'warning'],
+    ['action', 'tint-blue', 'source-confirmed badge'], ['text-2', 'tint', 'pending-review badge'],
     ['#E5C891', '#30291D', 'note-warn'], ['#B6C6DA', '#1D2B3A', 'tag'], ['#A9CDFF', '#20344E', 'step number'], ['#C9B8FF', '#241F38', 'status mark'],
     ['#8BD3AE', 'surface', 'status / check marks'], ['teal-text', 'surface', 'teal icon'],
     ['#D5E2F4', 'navy', 'theme toggle'], ['#AEBFD4', 'navy', 'header meta'], ['#FFFFFF', 'navy', 'wordmark'],

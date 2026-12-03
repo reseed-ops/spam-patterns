@@ -74,6 +74,18 @@ export function t(en: string, vars?: Record<string, string | number>): string {
   return fill(hit ?? en, vars);
 }
 
+/**
+ * Translate a name only if the dictionaries have it; otherwise keep it as
+ * it is, without recording a miss. For dataset names that are sometimes a
+ * brand ("Spokeo", kept everywhere) and sometimes descriptive ("Google: Turn
+ * off personalized ads", translated).
+ */
+export function tName(en: string): string {
+  const lang = currentLang();
+  if (lang === 'en') return en;
+  return DICT[en]?.[lang] ?? en;
+}
+
 /** Add ?lang= to a same-site page URL ("/x", "/x?y=1", "/x#h"); others unchanged. */
 export function withLangParam(url: string, lang: Lang = currentLang()): string {
   if (lang === 'en' || !url.startsWith('/') || url.startsWith('//')) return url;

@@ -24,8 +24,10 @@ export const BACKGROUND_COLOR = '#F4F6F8';
 
 /** Optional page-hero band shown above the content (presentation only). */
 export interface PageHero {
-  /** Short uppercase kicker above the title. */
+  /** Short uppercase kicker above the title (left out when empty). */
   kicker: string;
+  /** Breadcrumb trail shown instead of the kicker; the last item is this page. */
+  breadcrumb?: string[];
   /** Page title (becomes the page's h1). */
   title: string;
   /** Already-escaped HTML placed under the title (lead paragraph, dates). */
@@ -73,6 +75,8 @@ export function microdata(node: SchemaNode, itemprop?: string): string {
 
 export interface LayoutOptions {
   title: string;
+  /** Full <title> text when it should not be "{title} · Spam Patterns". */
+  docTitle?: string;
   path: string;
   body: string;
   demo: boolean;
@@ -207,7 +211,7 @@ export function layout(o: LayoutOptions): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>${esc(o.title)} · Spam Patterns</title>
+<title>${esc(o.docTitle ?? `${o.title} · Spam Patterns`)}</title>
 <meta name="description" content="${esc(o.description ?? t('Report spam texts anonymously and see shared script patterns, with privacy built in.'))}">
 ${hreflangLinks(o.path)}
 <meta name="theme-color" content="${THEME_COLOR}">
@@ -243,7 +247,15 @@ ${
 ${
   o.hero
     ? `<div class="page-hero"><div class="wrap"><div class="page-hero-inner">
-<p class="eyebrow">${esc(o.hero.kicker)}</p>
+${
+      o.hero.breadcrumb?.length
+        ? `<nav class="breadcrumb eyebrow" aria-label="${esc(t('Breadcrumb'))}"><ol>${o.hero.breadcrumb
+            .map((b, i, all) => `<li${i === all.length - 1 ? ' aria-current="page"' : ''}>${esc(b)}</li>`)
+            .join('')}</ol></nav>`
+        : o.hero.kicker
+          ? `<p class="eyebrow">${esc(o.hero.kicker)}</p>`
+          : ''
+    }
 <h1>${esc(o.hero.title)}</h1>
 ${o.hero.html ?? ''}
 </div></div></div>

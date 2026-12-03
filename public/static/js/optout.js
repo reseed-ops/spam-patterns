@@ -1,115 +1,113 @@
-// People-search opt-out email builder (/opt-out). Runs entirely in this
-// browser: it reads the form, builds a mailto: link and lets the visitor's
-// own email app open it. Nothing here makes a network request, stores
-// anything, or sends what the visitor types to this site.
+// Email generator, AI prompt generator and re-check reminder on /opt-out.
+// Runs entirely in this browser.
 //
-// The pure functions (buildEmail, mailtoHref, validate) are exposed as
-// window.STMOptOut so test/optout.test.ts can load this file directly.
+// Drafts live in this page's memory only: nothing here makes a network
+// request, stores anything in the browser (no web storage, cookies or
+// databases), or puts what the visitor types into this site's URLs. The only
+// ways a draft leaves the page are the visitor's own actions: a copy button
+// (clipboard) or "Open in my email app" (a mailto: link handed to their own
+// email app). Clear draft, or leaving the page, discards it.
 //
-// It also wires the copy button of the AI assistant prompt on the same page,
-// and the "Check again in three months" link, which builds a calendar (.ics)
-// file in the browser from today's date (buildReminderIcs).
+// The organization list, request types, prompt lines and every message come
+// from the server-rendered page (data/optout-directory.json, translated
+// through the site dictionaries): see src/optout-page.ts.
 //
-// Messages shown on the page follow the page language (<html lang>). The
-// email itself (SUBJECT and buildEmail) stays in English on purpose: it goes
-// to US companies that process these requests in English.
+// The pure functions are exposed as window.STMOptOut so the tests can load
+// this file directly. The email itself (TYPES, buildRequestEmail) stays in
+// English on purpose: it goes to US companies that process these requests
+// in English.
 (function (root) {
   'use strict';
 
-  var L10N = {
-    'Enter your full name.': { es: 'Escriba su nombre completo.', vi: 'Hãy nhập họ và tên đầy đủ của bạn.' },
-    'Keep your name under 100 characters.': { es: 'Su nombre debe tener menos de 100 caracteres.', vi: 'Tên của bạn phải ít hơn 100 ký tự.' },
-    'Paste the full address of your listing, starting with https://, or leave this blank.': {
-      es: 'Pegue la dirección completa de su ficha, que empiece con https://, o deje este campo en blanco.',
-      vi: 'Hãy dán địa chỉ đầy đủ của trang hồ sơ, bắt đầu bằng https://, hoặc để trống ô này.',
-    },
-    'Enter the email address you want the reply sent to.': {
-      es: 'Escriba la dirección de correo electrónico a la que quiere recibir la respuesta.',
-      vi: 'Hãy nhập địa chỉ email bạn muốn nhận thư trả lời.',
-    },
-    'Enter an email address like name@example.com.': {
-      es: 'Escriba una dirección de correo electrónico como name@example.com.',
-      vi: 'Hãy nhập địa chỉ email có dạng name@example.com.',
-    },
-    'Prefer a web form? ': { es: '¿Prefiere un formulario web? ', vi: 'Bạn muốn dùng biểu mẫu web? ' },
-    'Prompt copied. Paste it into a chat with your assistant.': {
-      es: 'Instrucciones copiadas. Péguelas en un chat con su asistente.',
-      vi: 'Đã sao chép lời nhắc. Hãy dán vào một cuộc trò chuyện với trợ lý của bạn.',
-    },
-    'Copy failed. The prompt is selected; copy it by hand.': {
-      es: 'No se pudo copiar. Las instrucciones quedaron seleccionadas; cópielas a mano.',
-      vi: 'Không sao chép được. Lời nhắc đã được chọn sẵn; hãy tự sao chép.',
-    },
-    'The prompt is selected; copy it by hand.': {
-      es: 'Las instrucciones quedaron seleccionadas; cópielas a mano.',
-      vi: 'Lời nhắc đã được chọn sẵn; hãy tự sao chép.',
-    },
-    'Check people-search sites again': {
-      es: 'Revisar otra vez los sitios de búsqueda de personas',
-      vi: 'Kiểm tra lại các trang tra cứu thông tin cá nhân',
-    },
-    'Listings come back when new data arrives. Go through the opt-out list again: ': {
-      es: 'Las fichas vuelven a aparecer cuando llegan datos nuevos. Repase otra vez la lista para darse de baja: ',
-      vi: 'Hồ sơ sẽ xuất hiện lại khi có dữ liệu mới. Hãy làm lại danh sách gỡ tên: ',
-    },
+  // Subjects and request sentences (spec section 9).
+  var TYPES = {
+    suppression: { subject: 'Personal information removal request', sentence: 'Please remove or suppress my personal information from your publicly accessible listings.' },
+    deletion: { subject: 'Personal data deletion request', sentence: 'Please delete personal information associated with me to the extent permitted by applicable law.' },
+    'sale-sharing': { subject: 'Opt-out of personal data sale and sharing', sentence: 'Please stop selling or sharing my personal information where applicable.' },
+    access: { subject: 'Personal data access request', sentence: 'Please provide information about the personal data you hold about me, its sources, purposes and categories of recipients.' },
+    'follow-up': { subject: 'Follow-up on privacy request', sentence: 'I am following up on my previous privacy request. Please provide its current status and identify any further steps required.' },
   };
-  var LANG = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || 'en';
+  var CLOSING = 'Please confirm receipt of this request, describe any verification requirements and confirm the outcome when processing is complete. If any information must be retained, please explain what is retained and why.';
+  var NAME_PLACEHOLDER = '[Your name]';
+  var MAX = { name: 100, url: 300, ref: 100 };
 
-  function t(s) {
-    var e = L10N[s];
-    return (e && e[LANG]) || s;
+  var msgs = {};
+  function readMsgs() {
+    try {
+      var el = root.document && root.document.getElementById('optout-msgs');
+      msgs = (el && JSON.parse(el.getAttribute('data-msgs') || '{}')) || {};
+    } catch (e) { msgs = {}; }
+  }
+  function t(s, vars) {
+    var out = typeof msgs[s] === 'string' ? msgs[s] : s;
+    return vars ? out.replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? String(vars[k]) : m; }) : out;
   }
 
-  var SUBJECT = 'Request to suppress/remove my personal information';
-
+  // One line, no control characters: nothing typed can add lines or headers.
   function clean(v) {
-    return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
-  }
-
-  // Simple shape checks only; the email app does the real work.
-  function isEmail(v) {
-    return /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[A-Za-z]{2,}$/.test(v) && v.length <= 120;
+    return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
   function isListingUrl(v) {
-    return /^https?:\/\/[^\s/]+\.[^\s/]+(\/\S*)?$/i.test(v) && v.length <= 300;
+    return /^https?:\/\/[^\s/]+\.[^\s/]+(\/\S*)?$/i.test(v) && v.length <= MAX.url;
   }
 
-  // Returns {} when valid, or {field: message}.
-  function validate(input) {
+  // {} when valid, else {field: message}. Every field is optional.
+  function validateDraft(input) {
     var e = {};
     var name = clean(input.name);
     var url = clean(input.url);
-    var reply = clean(input.reply);
-    if (!name) e.name = t('Enter your full name.');
-    else if (name.length > 100) e.name = t('Keep your name under 100 characters.');
+    var ref = clean(input.ref);
+    if (name.length > MAX.name) e.name = t('Keep this under 100 characters.');
     if (url && !isListingUrl(url)) e.url = t('Paste the full address of your listing, starting with https://, or leave this blank.');
-    if (!reply) e.reply = t('Enter the email address you want the reply sent to.');
-    else if (!isEmail(reply)) e.reply = t('Enter an email address like name@example.com.');
+    if (ref.length > MAX.ref) e.ref = t('Keep this under 100 characters.');
     return e;
   }
 
-  // {to, subject, body} for a site with a published privacy address.
-  function buildEmail(input) {
+  // {subject, body} in the spec's template. Optional lines are left out cleanly.
+  function buildRequestEmail(input) {
+    var type = TYPES[input.type] ? input.type : 'suppression';
+    var org = clean(input.orgName);
     var name = clean(input.name);
     var url = clean(input.url);
-    var reply = clean(input.reply);
-    var site = clean(input.siteName);
-    var lines = [
-      'Hello,',
-      '',
-      'My name is ' + name + '. Please suppress or remove my personal information from name search on ' + site + '.',
-    ];
-    if (url) lines.push('', 'My listing: ' + url);
-    lines.push('', 'Please confirm when this is done by replying to ' + reply + '.', '', 'Thank you,', name);
-    return { to: clean(input.to), subject: SUBJECT, body: lines.join('\r\n') };
+    var ref = type === 'follow-up' ? clean(input.ref) : '';
+    var lines = ['Hello ' + (org ? org + ' ' : '') + 'Privacy Team,', '', TYPES[type].sentence];
+    if (ref) lines.push('', 'Earlier request reference: ' + ref);
+    if (url) lines.push('', 'Relevant listing: ' + url);
+    lines.push('', CLOSING, '', 'Thank you,', name || NAME_PLACEHOLDER);
+    return { subject: TYPES[type].subject, body: lines.join('\r\n') };
   }
 
-  function mailtoHref(email) {
-    return 'mailto:' + email.to + '?subject=' + encodeURIComponent(email.subject) + '&body=' + encodeURIComponent(email.body);
+  function mailtoHref(to, email) {
+    return 'mailto:' + to + '?subject=' + encodeURIComponent(email.subject) + '&body=' + encodeURIComponent(email.body);
+  }
+
+  // Selected entry ids in page order: every entry in a checked category, plus
+  // every checked entry. entries: [{id, cat}] in page order.
+  function selectTargets(entries, cats, ids) {
+    var out = [];
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (cats.indexOf(e.cat) >= 0 || ids.indexOf(e.id) >= 0) out.push(e.id);
+    }
+    return out;
+  }
+
+  // The prompt text, or '' when nothing is selected.
+  // o: {template, jurisdiction, mode, targets: [block], notes: [line], emailFormat: '' | text}
+  function buildPrompt(o) {
+    if (!o.targets || !o.targets.length) return '';
+    var targets = o.targets.join('\n');
+    if (o.notes && o.notes.length) targets += '\n\n' + o.notes.join('\n');
+    var text = String(o.template).replace(/\{(jurisdiction|targets|mode)\}/g, function (m, k) {
+      return k === 'jurisdiction' ? o.jurisdiction : k === 'targets' ? targets : o.mode;
+    });
+    if (o.emailFormat) text += '\n\n' + o.emailFormat;
+    return text;
   }
 
   // ---- Re-check reminder: an all-day calendar event three months out ----
   // Built here from the visitor's own clock; nothing is sent or stored.
+  var LANG = (root.document && root.document.documentElement && root.document.documentElement.lang) || 'en';
 
   // Same day three months later, clamped to the end of a shorter month
   // (Nov 30 -> Feb 28 or 29).
@@ -166,54 +164,53 @@
     return { date: ymd(start), ics: lines.map(fold).join('\r\n') + '\r\n' };
   }
 
-  root.STMOptOut = { SUBJECT: SUBJECT, buildEmail: buildEmail, mailtoHref: mailtoHref, validate: validate, buildReminderIcs: buildReminderIcs };
+  root.STMOptOut = {
+    TYPES: TYPES,
+    CLOSING: CLOSING,
+    NAME_PLACEHOLDER: NAME_PLACEHOLDER,
+    clean: clean,
+    validateDraft: validateDraft,
+    buildRequestEmail: buildRequestEmail,
+    mailtoHref: mailtoHref,
+    selectTargets: selectTargets,
+    buildPrompt: buildPrompt,
+    buildReminderIcs: buildReminderIcs,
+  };
 
-  if (typeof document === 'undefined') return;
+  if (!root.document) return;
+  var doc = root.document;
+  var $ = function (id) { return doc.getElementById(id); };
+  readMsgs();
 
-  // ---- Copy button for the AI assistant prompt (only where it exists) ----
-  // Copies the text of the <pre> as it is; without the Clipboard API it
-  // selects the text so the visitor can copy it by hand.
-  var copyBtn = document.getElementById('ai-copy');
-  var copyIcon = document.getElementById('ai-copy-icon');
-  var promptEl = document.getElementById('ai-prompt');
-  var copyStatus = document.getElementById('ai-copy-status');
-  if (copyBtn && promptEl && copyStatus) {
-    copyBtn.hidden = false;
-    if (copyIcon) copyIcon.hidden = false;
-    var selectPrompt = function () {
-      try {
-        var range = document.createRange();
-        range.selectNodeContents(promptEl);
-        var sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-      } catch (e) { /* ignore */ }
-    };
-    var doCopy = function () {
-      var text = promptEl.textContent;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () {
-          copyStatus.textContent = t('Prompt copied. Paste it into a chat with your assistant.');
-        }, function () {
-          selectPrompt();
-          copyStatus.textContent = t('Copy failed. The prompt is selected; copy it by hand.');
-        });
-      } else {
-        selectPrompt();
-        copyStatus.textContent = t('The prompt is selected; copy it by hand.');
-      }
-    };
-    copyBtn.addEventListener('click', doCopy);
-    if (copyIcon) copyIcon.addEventListener('click', doCopy);
+  // Copy text to the clipboard; without the Clipboard API (or if it fails),
+  // select the element's text so the visitor can copy it by hand.
+  function selectNode(el) {
+    try {
+      var range = doc.createRange();
+      range.selectNodeContents(el);
+      var sel = root.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (e) { /* ignore */ }
+  }
+  function copyText(text, selectEl, statusEl, okMsg, failMsg) {
+    var nav = root.navigator;
+    if (nav && nav.clipboard && nav.clipboard.writeText) {
+      nav.clipboard.writeText(text).then(function () { statusEl.textContent = okMsg; }, function () {
+        if (selectEl) selectNode(selectEl);
+        statusEl.textContent = failMsg;
+      });
+    } else {
+      if (selectEl) selectNode(selectEl);
+      statusEl.textContent = failMsg;
+    }
   }
 
   // ---- Re-check reminder download (only where the link exists) ----
-  // The file is built on click from today's date and handed to the
-  // browser as a blob: URL on the link itself (a download, no request).
-  var recheck = document.getElementById('recheck-ics');
-  if (recheck && typeof Blob !== 'undefined' && window.URL && URL.createObjectURL) {
+  var recheck = $('recheck-ics');
+  if (recheck && typeof Blob !== 'undefined' && root.URL && URL.createObjectURL) {
     recheck.hidden = false;
-    var recheckNote = document.getElementById('recheck-note');
+    var recheckNote = $('recheck-note');
     if (recheckNote) recheckNote.hidden = false;
     var lastUrl = null;
     recheck.addEventListener('click', function () {
@@ -224,94 +221,176 @@
     });
   }
 
-  // ---- Email builder wiring (only where the builder exists) ----
-  var app = document.getElementById('optout-app');
-  if (!app) return;
-  app.hidden = false;
+  // ---- Email generator ----
+  var emailApp = $('email-app');
+  if (emailApp) {
+    emailApp.hidden = false;
+    var org = $('e-org');
+    var type = $('e-type');
+    var fields = { name: $('e-name'), url: $('e-url'), ref: $('e-ref') };
+    var out = $('e-out');
+    var eStatus = $('e-status');
+    var current = null;
 
-  var $ = function (id) { return document.getElementById(id); };
-  var fields = { name: $('o-name'), url: $('o-url'), reply: $('o-reply') };
-  var site = $('o-site');
-  var built = false;
-
-  function selected() {
-    var o = site.options[site.selectedIndex];
-    return {
-      name: o.getAttribute('data-name'),
-      email: o.getAttribute('data-email'),
-      form: o.getAttribute('data-form'),
-      formLabel: o.getAttribute('data-form-label'),
-      note: o.getAttribute('data-note'),
+    var selected = function () {
+      var o = org.options[org.selectedIndex];
+      if (!o || !o.value) return null;
+      return {
+        name: o.getAttribute('data-name'),
+        email: o.getAttribute('data-email'),
+        form: o.getAttribute('data-form'),
+        formLabel: o.getAttribute('data-form-label'),
+        note: o.getAttribute('data-note'),
+        types: (o.getAttribute('data-types') || '').split(' '),
+      };
     };
-  }
 
-  function showErrors(errs) {
-    var first = null;
-    ['name', 'url', 'reply'].forEach(function (k) {
-      var el = $('e-o-' + k);
-      if (errs[k]) {
-        el.textContent = errs[k];
-        el.hidden = false;
-        fields[k].setAttribute('aria-invalid', 'true');
-        if (!first) first = fields[k];
-      } else {
-        el.textContent = '';
-        el.hidden = true;
-        fields[k].removeAttribute('aria-invalid');
+    var showErrors = function (errs) {
+      ['name', 'url', 'ref'].forEach(function (k) {
+        var el = $('e-e-' + k);
+        if (errs[k]) {
+          el.textContent = errs[k];
+          el.hidden = false;
+          fields[k].setAttribute('aria-invalid', 'true');
+        } else {
+          el.textContent = '';
+          el.hidden = true;
+          fields[k].removeAttribute('aria-invalid');
+        }
+      });
+    };
+
+    // Only the request types this organization takes are offered.
+    var syncTypes = function (s) {
+      var first = null;
+      Array.prototype.forEach.call(type.options, function (op) {
+        var ok = !s || s.types.indexOf(op.value) >= 0;
+        op.hidden = !ok;
+        op.disabled = !ok;
+        if (ok && !first) first = op;
+      });
+      if (type.options[type.selectedIndex] && type.options[type.selectedIndex].disabled && first) type.value = first.value;
+      $('e-ref-field').hidden = type.value !== 'follow-up';
+    };
+
+    var render = function () {
+      var s = selected();
+      syncTypes(s);
+      $('e-pick').hidden = !!s;
+      if (!s) { out.hidden = true; current = null; return; }
+      var input = { type: type.value, orgName: s.name, name: fields.name.value, url: fields.url.value, ref: fields.ref.value };
+      var errs = validateDraft(input);
+      showErrors(errs);
+      if (errs.url) input.url = '';
+      if (errs.name) input.name = clean(input.name).slice(0, MAX.name);
+      if (errs.ref) input.ref = clean(input.ref).slice(0, MAX.ref);
+      current = buildRequestEmail(input);
+      $('e-to').textContent = s.email || t('No email address: use the web form below.');
+      $('e-subject').textContent = current.subject;
+      $('e-body').textContent = current.body.replace(/\r\n/g, '\n');
+      var mail = $('e-mailto');
+      mail.hidden = !s.email;
+      $('e-mailto-note').hidden = !s.email;
+      mail.href = s.email ? mailtoHref(s.email, current) : '#builder';
+      var fo = $('e-formonly');
+      fo.hidden = !!s.email || !s.form;
+      if (s.form) {
+        $('e-fo-name').textContent = s.name;
+        var a = $('e-fo-link');
+        a.href = /^https:\/\//.test(s.form) ? s.form : '#builder';
+        a.textContent = s.formLabel || s.form;
       }
+      var note = $('e-note');
+      note.hidden = !s.note;
+      note.textContent = s.note || '';
+      out.hidden = false;
+    };
+
+    org.addEventListener('change', render);
+    type.addEventListener('change', render);
+    ['name', 'url', 'ref'].forEach(function (k) { fields[k].addEventListener('input', render); });
+
+    $('e-copy-subject').addEventListener('click', function () {
+      if (current) copyText(current.subject, $('e-subject'), eStatus, t('Copied the subject.'), t('Copy failed. The text is selected; copy it by hand.'));
     });
-    return first;
+    $('e-copy-body').addEventListener('click', function () {
+      if (current) copyText(current.body.replace(/\r\n/g, '\n'), $('e-body'), eStatus, t('Copied the email body.'), t('Copy failed. The text is selected; copy it by hand.'));
+    });
+    $('e-copy-all').addEventListener('click', function () {
+      if (current) copyText('Subject: ' + current.subject + '\n\n' + current.body.replace(/\r\n/g, '\n'), $('e-body'), eStatus, t('Copied the subject and body.'), t('Copy failed. The text is selected; copy it by hand.'));
+    });
+    $('e-clear').addEventListener('click', function () {
+      fields.name.value = '';
+      fields.url.value = '';
+      fields.ref.value = '';
+      org.value = '';
+      type.value = 'suppression';
+      current = null;
+      $('e-to').textContent = '';
+      $('e-subject').textContent = '';
+      $('e-body').textContent = '';
+      $('e-mailto').href = '#builder';
+      render();
+      eStatus.textContent = t('Draft cleared.');
+      org.focus();
+    });
+    render();
   }
 
-  // Form-only sites never get a mailto; show their form instead.
-  function render(focusErrors) {
-    var s = selected();
-    var formOnly = !s.email;
-    $('o-formonly').hidden = !formOnly;
-    $('o-build-wrap').hidden = formOnly;
-    if (formOnly) {
-      $('o-email').hidden = true;
-      $('o-fo-name').textContent = s.name;
-      var a = $('o-fo-link');
-      a.href = s.form;
-      a.textContent = s.formLabel;
-      $('o-fo-note').textContent = s.note;
-      showErrors({});
-      return;
-    }
-    if (!built) return;
-    var errs = validate({ name: fields.name.value, url: fields.url.value, reply: fields.reply.value });
-    var first = showErrors(errs);
-    if (first) {
-      $('o-email').hidden = true;
-      if (focusErrors) first.focus();
-      return;
-    }
-    var email = buildEmail({ to: s.email, siteName: s.name, name: fields.name.value, url: fields.url.value, reply: fields.reply.value });
-    $('o-to').textContent = email.to;
-    $('o-subject').textContent = email.subject;
-    $('o-body').textContent = email.body.replace(/\r\n/g, '\n');
-    $('o-open').href = mailtoHref(email);
-    var also = $('o-also');
-    also.hidden = !s.form;
-    also.textContent = '';
-    if (s.form) {
-      also.appendChild(document.createTextNode(t('Prefer a web form? ')));
-      var l = document.createElement('a');
-      l.href = s.form;
-      l.textContent = s.formLabel;
-      also.appendChild(l);
-    }
-    $('o-email').hidden = false;
-  }
+  // ---- AI prompt generator ----
+  var aiApp = $('ai-app');
+  if (aiApp) {
+    aiApp.hidden = false;
+    var preview = $('ai-preview');
+    var copyBtn = $('ai-copy');
+    var aiStatus = $('ai-status');
+    var jur = $('ai-jur');
+    var catBoxes = Array.prototype.slice.call(aiApp.querySelectorAll('input.ai-cat'));
+    var orgBoxes = Array.prototype.slice.call(aiApp.querySelectorAll('input.ai-org'));
+    var modeBoxes = Array.prototype.slice.call(aiApp.querySelectorAll('input[name="ai-mode"]'));
+    var entries = orgBoxes.map(function (b) { return { id: b.value, cat: b.getAttribute('data-cat'), email: b.getAttribute('data-email') === '1', prompt: b.getAttribute('data-prompt') || '' }; });
+    var byId = {};
+    entries.forEach(function (e) { byId[e.id] = e; });
+    var promptText = '';
 
-  $('o-build').addEventListener('click', function () {
-    built = true;
-    render(true);
-  });
-  site.addEventListener('change', function () { render(false); });
-  ['name', 'url', 'reply'].forEach(function (k) {
-    fields[k].addEventListener('input', function () { render(false); });
-  });
-  render(false);
+    var checked = function (list) { return list.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); };
+
+    var renderPrompt = function () {
+      var ids = selectTargets(entries, checked(catBoxes), checked(orgBoxes));
+      var mode = (checked(modeBoxes)[0] || 'guided') === 'assisted' ? preview.getAttribute('data-mode-assisted') : preview.getAttribute('data-mode-guided');
+      var j = jur.value;
+      var notes = [];
+      if (j !== 'US' && j !== 'CA' && j !== 'TX') notes.push(preview.getAttribute('data-note-nonus'));
+      if (j === 'CA' && ids.indexOf('california-drop') < 0) notes.push(preview.getAttribute('data-note-ca'));
+      var anyEmail = ids.some(function (id) { return byId[id] && byId[id].email; });
+      promptText = buildPrompt({
+        template: preview.getAttribute('data-template'),
+        jurisdiction: jur.options[jur.selectedIndex].text,
+        mode: mode,
+        targets: ids.map(function (id) { return byId[id].prompt; }),
+        notes: notes,
+        emailFormat: anyEmail ? preview.getAttribute('data-email-format') : '',
+      });
+      preview.textContent = promptText || preview.getAttribute('data-empty');
+      copyBtn.disabled = !promptText;
+      aiStatus.textContent = ids.length ? t('{n} selected.', { n: ids.length }) : '';
+    };
+
+    aiApp.addEventListener('change', function (ev) {
+      var el = ev.target;
+      if (el && el.classList && (el.classList.contains('ai-cat') || el.classList.contains('ai-org') || el.name === 'ai-mode' || el.id === 'ai-jur')) renderPrompt();
+    });
+    copyBtn.addEventListener('click', function () {
+      if (!promptText) return;
+      copyText(promptText, preview, aiStatus, t('Prompt copied. Paste it into a chat with your assistant.'), t('Copy failed. The prompt is selected; copy it by hand.'));
+    });
+    $('ai-clear').addEventListener('click', function () {
+      catBoxes.concat(orgBoxes).forEach(function (b) { b.checked = false; });
+      modeBoxes.forEach(function (b) { b.checked = b.value === 'guided'; });
+      jur.value = 'US';
+      renderPrompt();
+      aiStatus.textContent = t('Selection cleared.');
+    });
+    renderPrompt();
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
