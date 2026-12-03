@@ -11,10 +11,10 @@ export function esc(v: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Browser UI color (the new logo blue). */
-export const THEME_COLOR = '#356CE9';
+/** Browser UI color: the midnight-navy header (--navy), so the browser chrome continues it. */
+export const THEME_COLOR = '#152334';
 /** Page background for the installed app's splash screen (--canvas). */
-export const BACKGROUND_COLOR = '#F8FAFC';
+export const BACKGROUND_COLOR = '#F4F6F8';
 
 /** Optional page-hero band shown above the content (presentation only). */
 export interface PageHero {
@@ -85,11 +85,17 @@ export const ICON = {
   type: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 10h9M7.5 13.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
 } as const;
 
-const NAV: Array<[string, string]> = [
-  ['/', 'Overview'],
-  ['/patterns', 'Patterns'],
-  ['/opt-out', 'Opt out'],
-  ['/data', 'Data'],
+/**
+ * Main navigation: folder tabs, in this order. Each tab owns its own path,
+ * any path below it (/patterns/<id>), and the extra sections listed here
+ * (the resource guides sit under "Opt out & resources").
+ */
+export const NAV: Array<{ href: string; label: string; also?: string[] }> = [
+  { href: '/', label: 'Overview' },
+  { href: '/patterns', label: 'Patterns' },
+  { href: '/data', label: 'Data' },
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/opt-out', label: 'Opt out & resources', also: ['/junk-mail', '/scams'] },
 ];
 
 const FOOT: Array<[string, string]> = [
@@ -103,10 +109,28 @@ const FOOT: Array<[string, string]> = [
   ['https://reseed.net', 'More Reseed apps'],
 ];
 
-function navLink([href, label]: [string, string], path: string): string {
-  const current = href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
-  return `<a href="${href}"${current ? ' aria-current="page"' : ''}>${esc(t(label))}</a>`;
+/**
+ * Which tab a path belongs to, and how: "page" when the path is the tab's
+ * own page, "location" when it is a page inside that tab's section
+ * (/patterns/<id>, /junk-mail, /scams). Pages outside every section
+ * (/report, /methodology, /project, /delete, errors) select no tab.
+ */
+export function navCurrent(href: string, path: string): 'page' | 'location' | null {
+  const tab = NAV.find((n) => n.href === href);
+  if (!tab) return null;
+  if (path === href) return 'page';
+  if (href !== '/' && path.startsWith(href + '/')) return 'location';
+  if (tab.also?.some((a) => path === a || path.startsWith(a + '/'))) return 'location';
+  return null;
 }
+
+function navLink(n: (typeof NAV)[number], path: string): string {
+  const cur = navCurrent(n.href, path);
+  return `<a href="${n.href}"${cur ? ` aria-current="${cur}"` : ''}>${esc(t(n.label))}</a>`;
+}
+
+/** The logo mark: a bordered square holding a 3 x 3 grid of bars (logo.svg). */
+export const LOGO_IMG = (size: number) => `<img class="logo" src="/static/img/logo.svg" alt="" width="${size}" height="${size}">`;
 
 /**
  * Original, simplified flag drawings. Each sits alone inside a link whose
@@ -182,12 +206,12 @@ ${scripts}
 <body>
 <a class="skip" href="#main">${esc(t('Skip to content'))}</a>
 <header class="site-header">
-  <div class="wrap header-row">
-    <a class="wordmark" href="/"><img class="logo" src="/static/img/logo.svg" alt="" width="32" height="32">Spam Patterns</a>
-    <nav class="nav-desktop nav-tabs" aria-label="${esc(t('Main'))}">${nav}</nav>
+  <div class="header-bar"><div class="wrap header-row">
+    <a class="wordmark" href="/">${LOGO_IMG(36)}Spam Patterns</a>
+    <p class="headmeta"><span>${esc(t('Public research / pilot'))}</span> <abbr title="${esc(LANG_NAME[lang])}">${lang.toUpperCase()}</abbr></p>
     <a class="btn btn-primary btn-report" href="/report">${esc(t('Report a spam text'))}</a>
-    <nav class="nav-mobile nav-tabs" aria-label="${esc(t('Main (mobile)'))}">${nav}</nav>
-  </div>
+  </div></div>
+  <nav class="nav-tabs" aria-label="${esc(t('Main'))}"><div class="wrap nav-row">${nav}</div></nav>
 </header>
 ${
   o.demo
@@ -211,7 +235,7 @@ ${o.body}
 <footer class="site-footer">
   <div class="wrap">
     <div class="footer-grid">
-      <a class="footer-brand" href="/"><img src="/static/img/logo.svg" alt="" width="28" height="28">Spam Patterns</a>
+      <a class="footer-brand" href="/">${LOGO_IMG(28)}Spam Patterns</a>
       <nav aria-label="${esc(t('Footer'))}">${FOOT.map((f) => `<a href="${f[0]}">${esc(t(f[1]))}</a>`).join('')}</nav>
     </div>
     ${langSwitcher(o.path)}

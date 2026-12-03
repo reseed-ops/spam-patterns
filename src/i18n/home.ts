@@ -59,6 +59,22 @@ export const DICT_HOME: Dict = {
     vi: 'Từng bước được mô tả đầy đủ trong phần <a href="/methodology">phương pháp</a> (làm sạch, so khớp và duyệt) và trên <a href="/privacy">trang quyền riêng tư</a> (những gì được lưu trữ).',
   },
 
+  // ---- dashboard (compact redesign): intro, KPI cells, panel heads ----
+  'Research dashboard / Overview': { es: 'Panel de investigación / Resumen', vi: 'Bảng nghiên cứu / Tổng quan' },
+  'Spam reporting & recurring scripts': { es: 'Reportes de spam y guiones que se repiten', vi: 'Báo cáo tin rác và kịch bản lặp lại' },
+  'Voluntary submissions': { es: 'Envíos voluntarios', vi: 'Gửi tự nguyện' },
+  'Regions represented': { es: 'Regiones representadas', vi: 'Khu vực có báo cáo' },
+  'Published patterns': { es: 'Patrones publicados', vi: 'Mẫu đã công bố' },
+  '{count} published': { es: '{count} publicados', vi: '{count} đã công bố' },
+  'Submit a report': { es: 'Enviar un reporte', vi: 'Gửi báo cáo' },
+  'Processing pipeline': { es: 'Proceso de tratamiento', vi: 'Quy trình xử lý' },
+  'Data integrity & privacy': { es: 'Integridad de los datos y privacidad', vi: 'Tính toàn vẹn dữ liệu và quyền riêng tư' },
+  'A published script is not an allegation against any person or business.': {
+    es: 'Un guion publicado no es una acusación contra ninguna persona ni empresa.',
+    vi: 'Một kịch bản được công bố không phải là lời cáo buộc đối với bất kỳ cá nhân hay doanh nghiệp nào.',
+  },
+  Distribution: { es: 'Distribución', vi: 'Phân bố' },
+
   // ---- metrics ----
   'Pilot figures, {range}': { es: 'Cifras del piloto, {range}', vi: 'Số liệu thí điểm, {range}' },
   'Reports filed': { es: 'Reportes enviados', vi: 'Báo cáo đã gửi' },

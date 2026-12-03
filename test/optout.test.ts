@@ -224,12 +224,14 @@ describe('/opt-out page', () => {
     assert.ok((SITEMAP_PATHS as readonly string[]).includes('/opt-out'));
     assert.ok(SITEMAP_XML.includes('<loc>https://spampatterns.com/opt-out</loc>'));
     assert.ok((await get(s.base, '/sitemap.xml')).text.includes('<loc>https://spampatterns.com/opt-out</loc>'));
-    for (const p of ['/', '/patterns', '/junk-mail']) {
+    for (const p of ['/', '/patterns', '/report']) {
       const { text } = await get(s.base, p);
-      assert.ok(text.includes('<a href="/opt-out">Opt out</a><a href="/data">Data</a></nav>'), p);
+      assert.ok(text.includes('<a href="/privacy">Privacy</a><a href="/opt-out">Opt out &amp; resources</a></div></nav>'), p);
     }
+    // /junk-mail sits in the opt-out section: its tab is the current location.
+    assert.ok((await get(s.base, '/junk-mail')).text.includes('<a href="/opt-out" aria-current="location">Opt out &amp; resources</a>'));
     const { text } = await get(s.base, '/opt-out');
-    assert.equal(text.match(/<a href="\/opt-out" aria-current="page">Opt out<\/a>/g)?.length, 2, 'desktop and mobile nav');
+    assert.equal(text.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 1, 'one main nav');
     const before = (await get(s.base, '/stats')).text;
     const n0 = (JSON.parse(before) as { pages: Record<string, number> }).pages['/opt-out'] ?? 0;
     await get(s.base, '/opt-out');

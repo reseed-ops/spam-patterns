@@ -83,7 +83,8 @@ export function rangeDays(range: RangeKey, now = new Date()): { from: string; to
 
 export interface OverviewParams {
   range: RangeKey;
-  view: 'map' | 'table';
+  /** table (default), chart (distribution by state) or map. */
+  view: 'map' | 'table' | 'chart';
   state: string | null;
   ac: string | null;
   sort: 'count' | 'code';
@@ -102,12 +103,18 @@ export function illustrativeScriptText(): string {
   });
 }
 
+/** A dashboard panel head: index number, heading, optional tag (kit .panelhead). */
+function cardHead(index: string, id: string, title: string, tag = ''): string {
+  return `<div class="card-head"><h2 id="${id}"><span class="card-index" aria-hidden="true">${index}</span>${title}</h2>${tag ? `<span class="tag">${tag}</span>` : ''}</div>`;
+}
+
 export function recurringScriptsSection(patterns: Pattern[]): string {
-  const head = `<p class="eyebrow">${t('Reviewed before publication')}</p>
-<h2 id="scripts-h">${t('Recurring scripts')}</h2>
+  const head = `${cardHead('01', 'scripts-h', t('Recurring scripts'), esc(t('{count} published', { count: patterns.length })))}
+<div class="card-body">
+<p class="eyebrow">${t('Reviewed before publication')}</p>
 <p class="meta">${t('Texts whose wording or script repeats across reports, such as lead-generation pitches. A shared script can be used by many unrelated senders and does not establish a common sender.')}</p>`;
   if (patterns.length) {
-    return `<section class="scripts" aria-labelledby="scripts-h">
+    return `<section class="scripts card" aria-labelledby="scripts-h">
 ${head}
 <ul class="script-list">${patterns
       .map(
@@ -116,21 +123,22 @@ ${head}
       )
       .join('')}</ul>
 <p>${t('<a href="/patterns">All published patterns</a> · <a href="/methodology#review">How review works</a>')}</p>
+</div>
 </section>`;
   }
   // Empty pilot: invite a contribution instead of a click into an empty index.
-  return `<section class="scripts" aria-labelledby="scripts-h">
+  return `<section class="scripts card" aria-labelledby="scripts-h">
 ${head}
-<div class="empty-box"><img src="/static/img/pattern-illustration.svg" alt="" width="560" height="240"><div>
-<p class="status-mark">${t('Pilot in progress')}</p>
+<div class="empty-box">
 <p class="empty-cta">${t('<strong>No patterns published yet.</strong> File a spam text to help surface the first one.')}</p>
-<p><a class="btn btn-primary" href="/report">${t('Report a spam text')}</a></p>
-</div></div>
+<p><a href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
+</div>
 <figure class="example-script">
 <figcaption>${t('<span class="example-label">Illustrative example</span> What a published script looks like after scrubbing. This is made up, not a real report.')}</figcaption>
-<p class="scrubbed panel">${esc(illustrativeScriptText())}</p>
+<p class="scrubbed sample">${esc(illustrativeScriptText())}</p>
 </figure>
-<p class="meta">${esc(reviewTriggerText())} ${t('A report is <strong>eligible</strong> if it has not been deleted and is not a repeat of the same text from the same sender within a short window. Every counted report appears in the area-code counts below as soon as it is filed, before any pattern is published. <a href="/methodology#review">How review works</a>.')}</p>
+<p class="footnote">${esc(reviewTriggerText())} ${t('A report is <strong>eligible</strong> if it has not been deleted and is not a repeat of the same text from the same sender within a short window. Every counted report appears in the area-code counts below as soon as it is filed, before any pattern is published. <a href="/methodology#review">How review works</a>.')}</p>
+</div>
 </section>`;
 }
 
@@ -143,15 +151,17 @@ export const FLOW_STEPS: Array<[string, string]> = [
   ['Patterns emerge', 'Matching scripts are reviewed, then published.'],
 ];
 
+/** The five steps as the dashboard's "Processing pipeline" panel. */
 export function howItWorksSection(): string {
-  return `<section class="how" aria-labelledby="how-h">
-<p class="eyebrow">${t('Simple by design')}</p>
-<h2 id="how-h">${t('How it works')}</h2>
+  return `<section class="how card" aria-labelledby="how-h">
+${cardHead('04', 'how-h', t('Processing pipeline'))}
+<div class="card-body">
+<p class="eyebrow">${t('How it works')}</p>
 <ol class="flow-steps" id="flow-steps">${FLOW_STEPS.map(
-    ([h, d], i) => `<li class="flow-step"><span class="flow-num" aria-hidden="true">${i + 1}</span><strong class="flow-title">${esc(t(h))}</strong> <span class="flow-text">${esc(t(d))}</span></li>`,
+    ([h, d], i) => `<li class="flow-step"><span class="flow-num" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><strong class="flow-title">${esc(t(h))}</strong> <span class="flow-text">${esc(t(d))}</span></li>`,
   ).join('')}</ol>
-<p class="how-cta"><a class="btn btn-primary" href="/report">${t('Report a spam text')}</a></p>
-<p class="meta">${t('Each step is described in full in the <a href="/methodology">methodology</a> (scrubbing, matching and review) and on the <a href="/privacy">privacy page</a> (what is stored).')}</p>
+<p class="footnote">${t('Each step is described in full in the <a href="/methodology">methodology</a> (scrubbing, matching and review) and on the <a href="/privacy">privacy page</a> (what is stored).')}</p>
+</div>
 </section>`;
 }
 
@@ -230,7 +240,13 @@ ${clear}
 
   const empty = `<p class="empty">${t('No reports were filed in this date range.')}</p>`;
 
-  const table = `<div class="panel view-table" id="table-view" tabindex="-1">
+  // Bars are SVG sized by attributes: the CSP (style-src 'self') rules out
+  // inline style="width:…". The number beside each bar is the real value.
+  const max = counts.reduce((a, c) => Math.max(a, c.count), 0);
+  const bar = (n: number) =>
+    `<svg class="bar" width="52" height="7" viewBox="0 0 52 7" aria-hidden="true" focusable="false"><rect width="${Math.max(2, Math.round((n / (max || 1)) * 52))}" height="7"/></svg>`;
+
+  const table = `<div class="view view-table" id="table-view" tabindex="-1">
 <h3 class="visually-hidden">${t('Table')}</h3>
 ${
   counts.length === 0
@@ -246,7 +262,7 @@ ${
         .map((c) => {
           const info = lookupAreaCode(c.areaCode);
           const isSel = p.ac === c.areaCode;
-          return `<tr${isSel ? ' class="selected" aria-current="true"' : ''}><td><a href="${esc(sel({ ac: c.areaCode, state: null }))}">${esc(c.areaCode)}</a><span class="stack-region">${esc(info?.region ?? unknown())}</span></td><td class="col-region">${esc(info?.region ?? unknown())}</td><td class="num">${c.count}</td></tr>`;
+          return `<tr${isSel ? ' class="selected" aria-current="true"' : ''}><td><a href="${esc(sel({ ac: c.areaCode, state: null }))}">${esc(c.areaCode)}</a><span class="stack-region">${esc(info?.region ?? unknown())}</span></td><td class="col-region">${esc(info?.region ?? unknown())}</td><td class="num">${bar(c.count)}${c.count}</td></tr>`;
         })
         .join('')}</tbody>
 </table>`
@@ -278,73 +294,123 @@ ${renderStateList(counts, mapOpts)}
 </div>
 ${renderLegend()}`;
 
-  const map = `<div class="panel view-map" id="map-view">
+  const map = `<div class="view view-map" id="map-view">
 <h3 id="map-h">${t('Reports by state')}</h3>
 ${toTable}
 ${graphic}
 ${unmappedNote}
 </div>`;
 
+  // Distribution: reports per state or DC (the same grouping as the map), largest first.
+  const byState = [...states.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const stateMax = byState[0]?.count ?? 0;
+  const chart = `<div class="view view-chart" id="chart-view">
+<h3 id="chart-h">${t('Reports by state')}</h3>
+${
+  counts.length === 0
+    ? empty
+    : !byState.length
+      ? `<p class="empty">${t('No reports in this range are assigned to a state or DC.')}</p>`
+      : `<ul class="dist">${byState
+          .map(
+            (g) =>
+              `<li class="dist-row${p.state === g.state ? ' selected' : ''}"><a href="${esc(sel({ state: g.state, ac: null }))}"${p.state === g.state ? ' aria-current="true"' : ''}>${esc(g.name)}</a><svg class="track" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="${Math.max(1, Math.round((g.count / stateMax) * 100))}" height="12"/></svg><span class="num">${g.count}</span></li>`,
+          )
+          .join('')}</ul>`
+}
+${unmappedNote}
+</div>`;
+
+  const viewLink = (v: OverviewParams['view'], label: string) =>
+    `<a href="${esc(q({ view: v }))}"${p.view === v ? ' aria-current="page"' : ''}>${t(label)}</a>`;
   const tabs = `<nav class="tabs" aria-label="${esc(t('Choose a view'))}">
-<a href="${esc(q({ view: 'table' }))}"${p.view === 'table' ? ' aria-current="page"' : ''}>${t('Table')}</a>
-<a href="${esc(q({ view: 'map' }))}"${p.view === 'map' ? ' aria-current="page"' : ''}>${t('Map')}</a>
+${viewLink('table', 'Table')}
+${viewLink('chart', 'Distribution')}
+${viewLink('map', 'Map')}
 </nav>`;
 
   // Live figures for the selected range (never a hardcoded snapshot).
   const places = summary?.places ?? 0;
-  const metrics = `<div class="metrics" role="group" aria-label="${t('Pilot figures, {range}', { range: esc(rangeLabel) })}">
-<div class="metric"><strong class="num">${total}</strong><small>${t(total === 1 ? 'Report filed' : 'Reports filed')}</small></div>
-<div class="metric"><strong class="num">${places}</strong><small>${t(places === 1 ? 'State or DC with reports' : 'States and DC with reports')}</small></div>
-<div class="metric"><strong class="num">${patterns.length}</strong><small>${t(patterns.length === 1 ? 'Pattern published' : 'Patterns published')}</small></div>
-</div>
-<p class="metrics-note meta">${esc(rangeLabel)} · ${t('counted live from filed reports · patterns appear only after review')}</p>`;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const kpi = (label: string, n: number, sub: string) =>
+    `<div class="kpi"><p class="eyebrow">${label}</p><p class="kpi-num num"><span aria-hidden="true">${pad(n)}</span><span class="visually-hidden">${n}</span></p><p class="kpi-sub">${sub}</p></div>`;
+  const metrics = `<section class="kpis" aria-label="${t('Pilot figures, {range}', { range: esc(rangeLabel) })}">
+${kpi(t('Reports filed'), total, t('Voluntary submissions'))}
+${kpi(t('Regions represented'), places, t(places === 1 ? 'State or DC with reports' : 'States and DC with reports'))}
+${kpi(t('Published patterns'), patterns.length, t('Reviewed before publication'))}
+</section>`;
+  const rangeName = t(RANGES.find((r) => r[0] === p.range)![1]);
 
   const body = `
-<section class="hero">
-<div class="wrap hero-grid">
-<div class="hero-copy">
-<p class="tagline">${t('A pilot tracking recurring spam texts.')}</p>
-<h1>${t('Report a spam text to expose shared scripts, anonymously')}</h1>
-<p class="lead">${t('Paste the text or use a screenshot. Screenshots stay on your device, and names, numbers and links are scrubbed automatically before you approve. Nothing is stored before you approve it, and you can <a href="/delete">delete a report later</a>.')}</p>
-<p class="hero-purpose">${t('Filing adds to a public record of recurring spam scripts. It does not block the sender or file a complaint with your carrier or regulators.')}</p>
-<p class="hero-actions"><a class="btn btn-primary" href="/report">${t('Report a spam text')}</a> <a href="/privacy">${t('How your report is protected')}</a></p>
-<ul class="hero-trust"><li>${t('No account')}</li><li>${t('Review before filing')}</li><li>${t('Screenshots read on your device')}</li><li>${t('Delete a report later')}</li></ul>
+<div class="wrap dash">
+<div class="dash-intro">
+<div>
+<p class="eyebrow">${t('Research dashboard / Overview')}</p>
+<h1>${esc(t('Spam reporting & recurring scripts'))}</h1>
+<p class="lead">${t('Report spam texts anonymously and see shared script patterns, with privacy built in.')}</p>
 </div>
-<div class="hero-art"><img src="/static/img/hero-illustration.svg" alt="" width="685" height="580"></div>
+<div class="dash-status">
+<p class="status"><span class="dot" aria-hidden="true"></span> ${t('Pilot in progress')}</p>
+<p class="mono range-mono">${esc(rangeName)} · ${esc(rangeLabel)}</p>
 </div>
-</section>
-<div class="band band-tint band-how"><div class="wrap">
-${howItWorksSection()}
-</div></div>
-<div class="wrap metrics-wrap">
+</div>
 ${metrics}
-</div>
-<div class="band band-tint"><div class="wrap">
+<div class="dash-grid">
+<div class="dash-stack">
 ${recurringScriptsSection(patterns)}
-</div></div>
-<div class="band"><div class="wrap">
-<section class="geo" aria-labelledby="geo-h">
-<p class="eyebrow">${t('Claimed origin only')}</p>
-<h2 id="geo-h">${t('Reported sender area codes')}</h2>
+<section class="geo card" aria-labelledby="geo-h">
+${cardHead('02', 'geo-h', t('Reported sender area codes'), esc(t('Claimed origin')))}
+<div class="card-body">
 ${claimedOriginWarning()}
+</div>
+<div class="toolbar">
 <form class="filters" method="get" action="/">
 <label for="range">${t('Date range')}</label>
 <select id="range" name="range">${RANGES.map(([k, l]) => `<option value="${k}"${p.range === k ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select>
 ${p.view !== 'table' ? `<input type="hidden" name="view" value="${esc(p.view)}">` : ''}
 <button class="btn btn-secondary" type="submit">${t('Apply')}</button>
+<span class="mono">${esc(rangeLabel)}</span>
 </form>
-<p class="count-block" aria-live="polite">${t(total === 1 ? '{count} report filed · {range}' : '{count} reports filed · {range}', { count: `<span class="num big">${total}</span>`, range: esc(rangeLabel) })}</p>
 ${tabs}
+</div>
 ${detail}
 <div class="views-wrap">
 <div class="views views-${p.view}">
-${p.view === 'map' ? map : table}
+${p.view === 'map' ? map : p.view === 'chart' ? chart : table}
 </div>
 </div>
-<p class="meta">${t('Counts are voluntary reports and do not measure how much spam is sent. <a href="/methodology">How counts work</a>.')}</p>
+<div class="card-foot">
+<p class="count-block" aria-live="polite">${t(total === 1 ? '{count} report filed · {range}' : '{count} reports filed · {range}', { count: `<span class="num big">${total}</span>`, range: esc(rangeLabel) })}</p>
+<p class="footnote">${t('Counts are voluntary reports and do not measure how much spam is sent. <a href="/methodology">How counts work</a>.')}</p>
+</div>
 </section>
-</div></div>
-<div class="band band-tint"><div class="wrap">
+</div>
+<aside class="dash-stack">
+<section class="card report-card" aria-labelledby="submit-h">
+${cardHead('03', 'submit-h', t('Submit a report'), esc(t('No account')))}
+<div class="card-body">
+<p>${t('Paste the text or use a screenshot. Screenshots stay on your device, and names, numbers and links are scrubbed automatically before you approve. Nothing is stored before you approve it, and you can <a href="/delete">delete a report later</a>.')}</p>
+<ul class="checks"><li>${t('Screenshots read on your device')}</li><li>${t('Details scrubbed')}</li><li>${t('Review before filing')}</li><li>${t('Delete a report later')}</li></ul>
+<p><a class="btn btn-primary btn-block" href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
+<p class="footnote">${t('Filing adds to a public record of recurring spam scripts. It does not block the sender or file a complaint with your carrier or regulators.')}</p>
+<p class="footnote"><a href="/privacy">${t('How your report is protected')}</a></p>
+</div>
+</section>
+${howItWorksSection()}
+<section class="card" aria-labelledby="integrity-h">
+${cardHead('05', 'integrity-h', esc(t('Data integrity & privacy')))}
+<div class="card-body">
+<p class="note-warn">${t('A published script is not an allegation against any person or business.')}</p>
+<ul class="links">
+<li><a href="/privacy">${esc(t('Privacy & threat model'))}</a></li>
+<li><a href="/methodology">${t('Methodology')}</a></li>
+<li><a href="/delete">${t('Delete a report')}</a></li>
+<li><a href="/data">${t('Data')}</a></li>
+</ul>
+</div>
+</section>
+</aside>
+</div>
 <section class="sources" aria-labelledby="sources-h">
 <h2 id="sources-h">${t('Sources')}</h2>
 <ul class="meta">
@@ -359,7 +425,7 @@ ${p.view === 'map' ? map : table}
 <li>${t('Patterns are published only after maintainer review: <a href="/patterns">published patterns</a> · <a href="/methodology#review">how review works</a>.')}</li>
 </ul>
 </section>
-</div></div>`;
+</div>`;
   return layout({
     title: t('Spam text reports and recurring scripts'),
     path: '/',

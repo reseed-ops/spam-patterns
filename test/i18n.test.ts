@@ -194,7 +194,7 @@ describe('i18n pages', () => {
   it('?lang=es renders Spanish on the home page and on /opt-out', async () => {
     const home = (await get(s.base, '/?lang=es')).text;
     assert.match(home, /<html lang="es">/);
-    assert.ok(home.includes('<h1>Reporte un mensaje de spam para sacar a la luz los guiones compartidos, de forma anónima</h1>'));
+    assert.ok(home.includes('<h1>Reportes de spam y guiones que se repiten</h1>'));
     assert.ok(home.includes('>Reportar un mensaje de spam</a>'), 'header button');
     assert.ok(home.includes('<a href="/patterns?lang=es">Patrones</a>'), 'nav keeps ?lang=es');
     const opt = (await get(s.base, '/opt-out?lang=es')).text;
@@ -207,7 +207,7 @@ describe('i18n pages', () => {
   it('?lang=vi renders Vietnamese on the home page and on /scams', async () => {
     const home = (await get(s.base, '/?lang=vi')).text;
     assert.match(home, /<html lang="vi">/);
-    assert.ok(home.includes('<h1>Báo cáo tin nhắn rác để vạch trần các kịch bản dùng chung, một cách ẩn danh</h1>'));
+    assert.ok(home.includes('<h1>Báo cáo tin rác và kịch bản lặp lại</h1>'));
     const scams = (await get(s.base, '/scams?lang=vi')).text;
     assert.ok(scams.includes('<h1>Các kiểu lừa đảo phổ biến, theo kênh</h1>'));
     assert.ok(scams.includes('Vẫn chỉ vài mánh khóe xuất hiện lặp đi lặp lại'));

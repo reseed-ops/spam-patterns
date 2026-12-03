@@ -1,24 +1,39 @@
-// Main navigation as tabs: the desktop and mobile navs carry .nav-tabs, list
-// the same four links in order, and mark only the current page with
-// aria-current="page" (the attribute the active-tab CSS keys on). There is no
-// Menu button or toggle: below 900px the mobile nav is an always-visible strip
-// that scrolls sideways inside itself. The footer nav stays plain links.
+// Main navigation as compact folder tabs (Dec 2026 redesign): one nav strip
+// under the navy header, five left-aligned content-width tabs in a fixed
+// order. The tab for the current route carries aria-current: "page" on the
+// tab's own page, "location" on a page inside its section (/patterns/<id>,
+// /junk-mail and /scams under "Opt out & resources"). Pages outside every
+// section select no tab. There is no Menu button or toggle: on narrow
+// screens the strip scrolls sideways inside itself. The footer nav stays
+// plain links.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
+import { NAV, navCurrent } from '../src/html.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
 
-const LINKS = [['/', 'Overview'], ['/patterns', 'Patterns'], ['/opt-out', 'Opt out'], ['/data', 'Data']] as const;
+const LINKS = [
+  ['/', 'Overview'],
+  ['/patterns', 'Patterns'],
+  ['/data', 'Data'],
+  ['/privacy', 'Privacy'],
+  ['/opt-out', 'Opt out &amp; resources'],
+] as const;
 const css = readFileSync(new URL('../public/static/css/app.css', import.meta.url), 'utf8');
+const rule = (sel: string) => {
+  const i = css.indexOf(`${sel} {`);
+  assert.ok(i >= 0, `rule ${sel}`);
+  return css.slice(i, css.indexOf('}', i));
+};
 
-function navInner(html: string, label: string): string {
-  const m = new RegExp(`<nav class="([^"]*)" aria-label="${label.replace(/[()]/g, '\\$&')}">(.*?)</nav>`).exec(html);
-  assert.ok(m, `nav "${label}" missing`);
-  assert.ok(m[1]!.split(' ').includes('nav-tabs'), `nav "${label}" has class nav-tabs (got "${m[1]}")`);
-  return m[2]!;
+function mainNav(html: string): string {
+  const m = /<nav class="nav-tabs" aria-label="[^"]+"><div class="wrap nav-row">(.*?)<\/div><\/nav>/.exec(html);
+  assert.ok(m, 'main nav missing');
+  return m[1]!;
 }
+const currents = (nav: string) => [...nav.matchAll(/<a href="([^"]+)" aria-current="(page|location)">/g)].map((m) => [m[1], m[2]]);
 
-describe('main nav tabs', () => {
+describe('main nav: folder tabs', () => {
   let s: TestServer;
   before(async () => {
     s = await startServer();
@@ -28,17 +43,60 @@ describe('main nav tabs', () => {
   });
 
   for (const [current] of LINKS) {
-    it(`${current}: both navs list the four links in order, only ${current} is aria-current="page"`, async () => {
+    it(`${current}: five tabs in order, only ${current} is aria-current="page"`, async () => {
       const { status, text } = await get(s.base, current);
       assert.equal(status, 200);
-      for (const label of ['Main', 'Main (mobile)']) {
-        const expected = LINKS.map(([h, l]) => `<a href="${h}"${h === current ? ' aria-current="page"' : ''}>${l}</a>`).join('');
-        assert.equal(navInner(text, label), expected, label);
-      }
-      assert.ok(text.includes('<nav class="nav-desktop nav-tabs" aria-label="Main">'));
-      assert.ok(text.includes('<nav class="nav-mobile nav-tabs" aria-label="Main (mobile)">'));
+      const expected = LINKS.map(([h, l]) => `<a href="${h}"${h === current ? ' aria-current="page"' : ''}>${l}</a>`).join('');
+      assert.equal(mainNav(text), expected);
       const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));
-      assert.equal(header.match(/aria-current="page"/g)?.length, 2, 'one per nav, in the header');
+      assert.equal(header.match(/aria-current=/g)?.length, 1, 'exactly one selected tab, in the header');
+      assert.equal(text.split('class="nav-tabs"').length - 1, 1, 'one main nav (no separate mobile copy)');
+    });
+  }
+
+  for (const [path, tab] of [['/junk-mail', '/opt-out'], ['/scams', '/opt-out']] as const) {
+    it(`${path}: the ${tab} tab is the current location`, async () => {
+      const { status, text } = await get(s.base, path);
+      assert.equal(status, 200);
+      assert.deepEqual(currents(mainNav(text)), [[tab, 'location']]);
+    });
+  }
+
+  for (const path of ['/report', '/report/complete', '/methodology', '/project', '/delete', '/offline', '/no-such-page']) {
+    it(`${path}: outside every tab's section, so no tab is selected`, async () => {
+      const { text } = await get(s.base, path);
+      assert.deepEqual(currents(mainNav(text)), []);
+    });
+  }
+
+  it('navCurrent: own page, section pages and query strings', () => {
+    assert.equal(navCurrent('/', '/'), 'page');
+    assert.equal(navCurrent('/', '/patterns'), null, 'Overview owns only /');
+    assert.equal(navCurrent('/patterns', '/patterns/abcd1234'), 'location');
+    assert.equal(navCurrent('/opt-out', '/scams'), 'location');
+    assert.equal(navCurrent('/privacy', '/privacy'), 'page');
+    assert.equal(navCurrent('/data', '/data/schema.json'), 'location');
+    assert.equal(navCurrent('/nope', '/nope'), null);
+    for (const p of ['/', '/patterns', '/data', '/privacy', '/opt-out', '/junk-mail', '/scams', '/patterns/x']) {
+      assert.equal(NAV.filter((n) => navCurrent(n.href, p)).length, 1, `exactly one tab for ${p}`);
+    }
+  });
+
+  it('a filtered overview (?range=30&view=map) still selects Overview; deep links keep their query', async () => {
+    const { text } = await get(s.base, '/?range=30&view=map');
+    assert.deepEqual(currents(mainNav(text)), [['/', 'page']]);
+  });
+
+  for (const [lang, labels] of [
+    ['es', ['Resumen', 'Patrones', 'Datos', 'Privacidad', 'Darse de baja y recursos']],
+    ['vi', ['Tổng quan', 'Các mẫu', 'Dữ liệu', 'Quyền riêng tư', 'Gỡ tên và tài nguyên']],
+  ] as const) {
+    it(`?lang=${lang}: translated tab labels keep ?lang= and the same selected tab`, async () => {
+      const { text } = await get(s.base, `/privacy?lang=${lang}`);
+      const nav = mainNav(text);
+      assert.deepEqual([...nav.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1]), [...labels]);
+      assert.deepEqual(currents(nav), [[`/privacy?lang=${lang}`, 'page']]);
+      for (const m of nav.matchAll(/href="([^"]+)"/g)) assert.match(m[1]!, new RegExp(`[?&]lang=${lang}$`));
     });
   }
 
@@ -59,13 +117,26 @@ describe('main nav tabs', () => {
     assert.match(text, /<nav aria-label="Footer"><a href="\/privacy">Privacy &amp; threat model<\/a>/);
   });
 
-  it('CSS: the active tab is styled from aria-current, tabs scroll inside the mobile strip, no menu rules, footer gets no tab rules', () => {
-    assert.match(css, /\.nav-tabs a\[aria-current="page"\] \{[^}]*background: var\(--tint\)/);
-    assert.match(css, /\.nav-tabs a \{[^}]*border-radius: 12px 12px 0 0/);
-    assert.match(css, /\.nav-tabs a:hover \{/);
+  it('CSS: folder-tab spec (strip, gap, inset, padding, type, borders, corners, colours) and no stretching or pills', () => {
+    assert.match(css, /--strip: #E9EDF2;/);
+    assert.match(css, /--tab-bg: #F3F5F8; --tab-active: #E0EBFC; --tab-border: #A9BFDF;/);
+    assert.match(css, /--navy: #152334;/);
+    assert.match(rule('.nav-tabs'), /background: var\(--strip\)/);
+    const row = rule('.nav-row');
+    for (const d of ['display: flex', 'gap: 3px', 'align-items: flex-end', 'padding-top: 5px', 'overflow-x: auto']) assert.ok(row.includes(d), d);
+    const tab = rule('.nav-tabs a');
+    for (const d of ['flex: 0 0 auto', 'padding: 4px 11px', 'background: var(--tab-bg)', 'border: 1px solid var(--divider)', 'border-bottom: 0', 'border-radius: 2px 2px 0 0', 'font-size: 12px', 'line-height: 18px', 'white-space: nowrap']) {
+      assert.ok(tab.includes(d), d);
+    }
+    const active = rule('.nav-tabs a[aria-current]');
+    for (const d of ['background: var(--tab-active)', 'border-color: var(--tab-border)', 'box-shadow: inset 0 2px var(--action)', 'color: var(--action)', 'font-weight: 700']) {
+      assert.ok(active.includes(d), d);
+    }
     assert.match(css, /\.nav-tabs a:focus-visible \{/);
-    assert.match(css, /\.nav-tabs\.nav-mobile \{[^}]*overflow-x: auto/);
-    assert.doesNotMatch(css, /\.nav-mobile \.nav-tabs|nav-mobile summary|nav-mobile\[open\]|position: absolute[^}]*top: 100%/);
+    assert.match(css, /\.header-row \{[^}]*min-height: 58px/);
+    // No stretched or pill tabs; only the strip scrolls sideways.
+    assert.ok(!/\.nav-tabs a[^{]*\{[^}]*(flex: 1|flex-grow|999px)/.test(css));
+    assert.ok(!/nav-mobile|nav-desktop/.test(css));
     assert.ok(!/site-footer[^{]*nav-tabs|nav-tabs[^{]*site-footer/.test(css));
   });
 });

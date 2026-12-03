@@ -132,7 +132,8 @@ describe('PWA: manifest, service worker, icons', () => {
       assert.ok(text.includes('<link rel="icon" href="/static/icons/favicon-32.png" type="image/png" sizes="32x32">'), p);
       assert.ok(text.includes('<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">'), p);
       assert.ok(text.includes('<script src="/static/js/pwa.js" defer></script>'), p);
-      assert.ok(text.includes('<img class="logo" src="/static/img/logo.svg" alt="" width="32" height="32">Spam Patterns</a>'), p);
+      assert.ok(text.includes('<a class="wordmark" href="/"><img class="logo" src="/static/img/logo.svg" alt="" width="36" height="36">Spam Patterns</a>'), p);
+      assert.ok(text.includes('<a class="footer-brand" href="/"><img class="logo" src="/static/img/logo.svg" alt="" width="28" height="28">Spam Patterns</a>'), p);
       assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(text), `inline script on ${p}`);
       // Footer: junk-mail link; no install hint or button (v0.1.8).
       assert.ok(text.includes('<a href="/junk-mail">Stop junk mail</a>'), p);
@@ -231,11 +232,19 @@ describe('logo, flow diagram, privacy line', () => {
   before(async () => (s = await startServer()));
   after(() => s.close());
 
-  it('the logo and favicon are hand-built SVGs in the exact palette', async () => {
+  it('the logo and favicon are hand-built SVGs of the 3 x 3 grid mark in the exact palette', async () => {
+    // Navy field, #627D9F border, light bars, darker third column (the kit's .mark).
     const want: Record<string, string[]> = {
-      'logo.svg': ['#16B8AB', '#24489E', '#356CE9', '#3F64D7'],
-      'favicon.svg': ['#356CE9'],
+      'logo.svg': ['#152334', '#4C729C', '#627D9F', '#A3C8FF'],
+      'favicon.svg': ['#152334', '#4C729C', '#627D9F', '#A3C8FF'],
     };
+    for (const name of Object.keys(want)) {
+      const svg = read(`public/static/img/${name}`);
+      // Nine bars: six light and three dark (one closed subpath, "z", per bar).
+      const paths = [...svg.matchAll(/<path fill="(#[0-9A-F]{6})" d="([^"]+)"/g)].map((m) => [m[1], m[2]!.split('z').length - 1]);
+      assert.deepEqual(paths, [['#A3C8FF', 6], ['#4C729C', 3]], name);
+      assert.ok(!/speech|bubble|#356CE9/i.test(svg), `${name}: old mark gone`);
+    }
     for (const [name, palette] of Object.entries(want)) {
       const svg = read(`public/static/img/${name}`);
       assert.ok(!/<image|base64|<text|<script|href=/i.test(svg), name);
@@ -247,29 +256,31 @@ describe('logo, flow diagram, privacy line', () => {
     }
   });
 
-  it('home has How it works directly under the hero: five text steps, then a report button', async () => {
+  it('home has the Processing pipeline panel in the side column: five numbered text steps, after the report panel', async () => {
     const { text } = await get(s.base, '/');
-    assert.match(text, /<h2 id="how-h">How it works<\/h2>/);
+    assert.match(text, /<h2 id="how-h"><span class="card-index" aria-hidden="true">04<\/span>Processing pipeline<\/h2>/);
     const i = text.indexOf('id="how-h"');
-    assert.ok(text.indexOf('</section>', text.indexOf('<section class="hero"')) < i, 'after the hero');
-    for (const later of ['id="scripts-h"', 'id="geo-h"']) assert.ok(i < text.indexOf(later), later);
+    assert.ok(text.indexOf('id="submit-h"') < i && i < text.indexOf('id="integrity-h"'), 'between Submit a report and Data integrity');
     const ol = text.slice(text.indexOf('<ol class="flow-steps" id="flow-steps">'), text.indexOf('</ol>', i));
     assert.equal(ol.split('<li class="flow-step">').length - 1, 5);
-    for (const [h, t] of FLOW_STEPS) assert.ok(ol.includes(`<strong class="flow-title">${h}</strong> <span class="flow-text">${t}</span>`), h);
-    assert.match(text.slice(text.indexOf('</ol>', i)), /^<\/ol>\n<p class="how-cta"><a class="btn btn-primary" href="\/report">Report a spam text<\/a><\/p>/);
+    FLOW_STEPS.forEach(([h, t], n) => {
+      assert.ok(ol.includes(`<span class="flow-num" aria-hidden="true">0${n + 1}</span><strong class="flow-title">${h}</strong> <span class="flow-text">${t}</span>`), h);
+    });
     // One text list, no image diagram to duplicate it.
     assert.ok(!text.includes('flow-diagram.svg') && !text.includes('flow-scroll'));
     assert.ok(!existsSync(root + 'public/static/img/flow-diagram.svg'));
   });
 
-  it('hero: outcome headline, separate button, purpose line, both input paths, scrubbing and deletion', async () => {
+  it('Submit a report panel: report button, both input paths, scrubbing, deletion, purpose line (former hero copy kept)', async () => {
     const { text } = await get(s.base, '/');
-    const hero = text.slice(text.indexOf('<section class="hero"'), text.indexOf('</section>', text.indexOf('<section class="hero"')));
-    assert.match(hero, /<h1>Report a spam text to expose shared scripts, anonymously<\/h1>/);
-    assert.match(hero, /<a class="btn btn-primary" href="\/report">Report a spam text<\/a>/);
-    assert.match(hero, /Paste the text or use a screenshot\. Screenshots stay on your device, and names, numbers and links are scrubbed automatically before you approve\./);
-    assert.match(hero, /It does not block the sender or file a complaint with your carrier or regulators\./);
-    assert.match(hero, /Nothing is stored before you approve it, and you can <a href="\/delete">delete a report later<\/a>\./);
+    const at = text.indexOf('id="submit-h"');
+    const panel = text.slice(at, text.indexOf('</section>', at));
+    assert.match(panel, /<a class="btn btn-primary btn-block" href="\/report">Report a spam text<span aria-hidden="true"> →<\/span><\/a>/);
+    assert.match(panel, /Paste the text or use a screenshot\. Screenshots stay on your device, and names, numbers and links are scrubbed automatically before you approve\./);
+    assert.match(panel, /It does not block the sender or file a complaint with your carrier or regulators\./);
+    assert.match(panel, /Nothing is stored before you approve it, and you can <a href="\/delete">delete a report later<\/a>\./);
+    assert.match(panel, /<a href="\/privacy">How your report is protected<\/a>/);
+    assert.match(text, /<h1>Spam reporting &amp; recurring scripts<\/h1>/);
   });
 
   it('empty pilot: an illustrative scrubbed script, what eligible means, and that counts appear immediately', async () => {
@@ -281,11 +292,11 @@ describe('logo, flow diagram, privacy line', () => {
     assert.match(sec, /Every counted report appears in the area-code counts below as soon as it is filed/);
   });
 
-  it('the steps wrap rather than scroll sideways: stacked by default, a row of five on wide screens', () => {
+  it('the steps never scroll sideways: one numbered step per row in the side panel', () => {
     const css = read('public/static/css/app.css');
     assert.ok(!css.includes('flow-scroll') && !/min-width: 1100px/.test(css));
     assert.match(css, /\.flow-steps \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
-    assert.match(css, /@media \(min-width: 960px\) \{\n  \.flow-steps \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}/);
+    assert.ok(!/\.flow-steps \{[^}]*repeat\(5/.test(css));
   });
 
   it('/privacy says what the service worker stores', async () => {

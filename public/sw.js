@@ -21,7 +21,7 @@
 'use strict';
 
 var VERSION = '0.1.10';
-var CACHE_REV = 12; // 2: main nav restyled as tabs; 3: Menu removed, tabs always shown; 4: language switcher, translated scripts; 5: AI assistant prompt on /opt-out; 6: AI prompt box compact; 7: AI prompt box half height + copy icon; 8: optout.js re-check reminder (.ics); 9: AI prompt box back to 12rem, visible scrollbar, touch scrolling; 10: new logo and favicon (favicon.svg, PNG fallbacks), language flags moved to the footer; 11: app-install icons (icon-192, icon-512, icon-maskable-512) redrawn with the new logo; 12: theme color switched to the new logo blue (#356CE9)
+var CACHE_REV = 13; // 2: main nav restyled as tabs; 3: Menu removed, tabs always shown; 4: language switcher, translated scripts; 5: AI assistant prompt on /opt-out; 6: AI prompt box compact; 7: AI prompt box half height + copy icon; 8: optout.js re-check reminder (.ics); 9: AI prompt box back to 12rem, visible scrollbar, touch scrolling; 10: new logo and favicon (favicon.svg, PNG fallbacks), language flags moved to the footer; 11: app-install icons (icon-192, icon-512, icon-maskable-512) redrawn with the new logo; 12: theme color switched to the new logo blue (#356CE9); 13: compact folder-tab redesign (app.css), new 3x3 grid mark (logo.svg, favicon.svg, PNG icons), theme color #152334
 var CACHE = 'stm-v' + VERSION + '-r' + CACHE_REV;
 var OFFLINE_URL = '/offline';
 // Not 'stm-'-prefixed, so a release's activate step leaves a pending share alone.
