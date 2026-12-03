@@ -847,6 +847,10 @@ export function connectionDedupEnabled(c: PageCtx['cfg']): boolean {
 export const LANGUAGE_PREF_TEXT =
   'If you choose a language with the flags at the top of the page, your browser remembers it in its local storage on this device (one setting, “stm-lang”), so the site opens in that language next time. It is never sent to the server, except as the ?lang= in the page address.';
 
+/** The opt-out findings list disclosure on the privacy page (id="findings-list"). */
+export const FINDINGS_LIST_TEXT =
+  'The findings list on the <a href="/opt-out#tracker">people-search opt-out page</a> is kept only in your browser’s local storage on this device. It holds only your own notes about listings you found. Nothing in it is sent to the server, and there is no account.';
+
 export function privacyPage(ctx: PageCtx, flagResult?: { ok: boolean; message: string }): string {
   const c = ctx.cfg;
   const dedupOn = connectionDedupEnabled(c);
@@ -894,6 +898,7 @@ ${t('<tr><td>Deletion receipt</td><td>Only a scrambled version</td><td>No</td></
 <p id="visit-count">${t('The server keeps one running total of views for each page (which page, nothing about you) and the number of counted reports on file, published at <a href="/stats">/stats</a>. It stores no IP address, browser details, query string, visit time or identifier, and no script on the page is involved.')}</p>
 <p id="offline-files">${t('The site’s service worker stores copies of the app’s own files (styles, scripts, icons, the report page and the on-device text-recognition files) on your device only, so repeat visits load faster. It stores no report data. You can remove it by clearing this site’s data in your browser settings.')}</p>
 <p id="language-pref">${t(LANGUAGE_PREF_TEXT)}</p>
+<p id="findings-list">${t(FINDINGS_LIST_TEXT)}</p>
 <p>${t('This table describes what this app keeps. The hosting provider runs its own network and HTTP logging, separately from the app. The official instance is hosted on Railway, whose HTTP logs record the IP address each request came from (<a href="https://docs.railway.com/observability/logs">Railway’s log documentation</a>). How long Railway keeps them is set by Railway, not by this site: see <a href="https://railway.com/legal/privacy">Railway’s privacy policy</a>.')}</p>
 
 <h2 id="hash">${t('The keyed hash, honestly')}</h2>
