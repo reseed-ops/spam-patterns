@@ -207,7 +207,9 @@ describe('server-rendered markup for device-kept codes', () => {
     assert.match(r.text, /<ul class="stored-receipts-list"><\/ul>/);
     assert.match(r.text, /id="forget-receipts">Remove these codes from this device<\/button>/);
     assert.match(r.text, /does <strong>not<\/strong> delete any report/);
-    assert.match(r.text, /needs its receipt code, or an email to <a href="mailto:/);
+    // No email fallback for deleting a report: support cannot find one without its code (see #lost-code).
+    assert.match(r.text, /needs its receipt code, so keep a copy first/);
+    assert.match(r.text, /<p class="meta" id="lost-code">Lost your code\? Support cannot find or delete a report without it/);
     assert.match(r.text, /<form method="post" action="\/delete" autocomplete="off">\n<input type="hidden" name="step" value="confirm">/);
     assert.match(r.text, /<input id="code" name="code"/);
     assert.match(r.text, /id="delete-page" data-view="form"/);

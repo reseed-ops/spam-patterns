@@ -109,7 +109,7 @@ describe('redesign: CSP-clean markup on every page', () => {
   before(async () => (s = await startServer()));
   after(() => s.close());
   for (const lang of ['', 'es', 'vi']) {
-    it(`${lang || 'en'}: no inline style attributes, <style>, inline scripts or handlers; header meta shows the language`, async () => {
+    it(`${lang || 'en'}: no inline style attributes, <style>, inline scripts or handlers; the header language menu shows the language`, async () => {
       for (const p of PAGES) {
         const url = lang ? `${p}${p.includes('?') ? '&' : '?'}lang=${lang}` : p;
         const { text } = await get(s.base, url);
@@ -117,7 +117,8 @@ describe('redesign: CSP-clean markup on every page', () => {
         assert.ok(!/<style\b/i.test(text), `<style> on ${url}`);
         assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(text), `inline script on ${url}`);
         assert.ok(!/\son[a-z]+="/i.test(text), `inline handler on ${url}`);
-        assert.match(text, new RegExp(`<abbr title="[^"]+">${(lang || 'en').toUpperCase()}</abbr>`), url);
+        // The language code that used to sit in the header meta is now the narrow-screen label of the language menu.
+        assert.match(text, new RegExp(`<span class="lang-code" aria-hidden="true">${(lang || 'en').toUpperCase()}</span>`), url);
       }
     });
   }

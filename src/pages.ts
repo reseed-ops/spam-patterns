@@ -165,6 +165,29 @@ ${cardHead('04', 'how-h', t('Processing pipeline'))}
 </section>`;
 }
 
+/** What filing does, said beside the first report button (the home hero). */
+export const HERO_WHY_TEXT =
+  'File a spam text to add to this public research dashboard. Counted reports update the area-code totals, and three eligible matching reports trigger maintainer review.';
+/** What filing does not do (carriers and regulators), directly under HERO_WHY_TEXT. */
+export const NOT_A_COMPLAINT_TEXT =
+  'Filing adds to a public record of recurring spam scripts. It does not block the sender or file a complaint with your carrier or regulators.';
+
+/**
+ * The home hero's entry point: the first report button, what filing
+ * accomplishes, what it does not do, and the essential privacy facts. The
+ * longer processing explanation stays lower on the page.
+ */
+function heroCta(): string {
+  return `<div class="hero-cta">
+<p class="hero-btn"><a class="btn btn-primary" href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
+<div class="hero-why">
+<p id="hero-why">${t(HERO_WHY_TEXT)}</p>
+<p class="meta" id="hero-not-complaint">${t(NOT_A_COMPLAINT_TEXT)}</p>
+<p class="meta" id="hero-privacy">${t('Screenshots stay on your device. Nothing is saved until you choose <strong>File this report</strong>, and you get a private receipt code to delete the report later. <a href="/privacy">How your report is protected</a>')}</p>
+</div>
+</div>`;
+}
+
 export function overviewPage(ctx: PageCtx, p: OverviewParams, counts: AreaCount[], earliestDay: string | null, patterns: Pattern[] = []): string {
   const { from, to } = rangeDays(p.range);
   const total = counts.reduce((a, c) => a + c.count, 0);
@@ -348,6 +371,7 @@ ${kpi(t('Published patterns'), patterns.length, t('Reviewed before publication')
 <p class="eyebrow">${t('Research dashboard / Overview')}</p>
 <h1>${esc(t('Spam reporting & recurring scripts'))}</h1>
 <p class="lead">${t('Report spam texts anonymously and see shared script patterns, with privacy built in.')}</p>
+${heroCta()}
 </div>
 <div class="dash-status">
 <p class="status"><span class="dot" aria-hidden="true"></span> ${t('Pilot in progress')}</p>
@@ -392,7 +416,6 @@ ${cardHead('03', 'submit-h', t('Submit a report'), esc(t('No account')))}
 <p>${t('Paste the text or use a screenshot. Screenshots stay on your device, and names, numbers and links are scrubbed automatically before you approve. Nothing is stored before you approve it, and you can <a href="/delete">delete a report later</a>.')}</p>
 <ul class="checks"><li>${t('Screenshots read on your device')}</li><li>${t('Details scrubbed')}</li><li>${t('Review before filing')}</li><li>${t('Delete a report later')}</li></ul>
 <p><a class="btn btn-primary btn-block" href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
-<p class="footnote">${t('Filing adds to a public record of recurring spam scripts. It does not block the sender or file a complaint with your carrier or regulators.')}</p>
 <p class="footnote"><a href="/privacy">${t('How your report is protected')}</a></p>
 </div>
 </section>
@@ -440,6 +463,17 @@ ${cardHead('05', 'integrity-h', esc(t('Data integrity & privacy')))}
 
 // In-service area codes for the browser's sender-number fallback (public NANPA facts).
 const REPORT_NPAS = allAreaCodes().map((a) => a.code).sort().join(' ');
+
+/**
+ * Beside the button that asks for the review screen: what leaves the device
+ * at that moment (report.js requestPreview() POSTs the text and number to
+ * /api/preview) and when the report is actually saved. Copy only.
+ */
+export const PREVIEW_NOTE_TEXT =
+  'Your screenshot stays on this device. To prepare the preview, we send the message text and sender number for scrubbing. The report is saved when you choose <strong>File this report</strong>.';
+/** The receipt, on the screens where the visitor asks for the preview and files. */
+export const RECEIPT_NOTE_TEXT =
+  'Filing gives you a private receipt code. Keep it to yourself: you can use it to delete the report later.';
 
 export function reportPage(ctx: PageCtx): string {
   const c = ctx.cfg;
@@ -510,7 +544,11 @@ ${paused}
 <input id="f-city" name="city" type="text" autocomplete="off" aria-describedby="h-city e-city">
 <p class="field-error" id="e-city" hidden></p>
 </div>
-<button class="btn btn-primary" type="submit">${esc(t('Review report'))}</button>
+<div class="notice notice-info preview-note" id="preview-note">
+<p>${t(PREVIEW_NOTE_TEXT)}</p>
+<p>${t(RECEIPT_NOTE_TEXT)}</p>
+</div>
+<button class="btn btn-primary" type="submit" aria-describedby="preview-note">${esc(t('Review report'))}</button>
 <button class="btn btn-link" type="button" data-go="start">${esc(t('Back'))}</button>
 </form>
 </section>
@@ -540,7 +578,8 @@ ${paused}
 <p class="meta">${esc(t('Message text, the prefix, the city and the keyed hash are never shown publicly or exported.'))}</p>
 <p class="terms">${esc(t('By filing, you dedicate your scrubbed report to the public domain (CC0) to the extent you hold rights in it. Deleting removes it from this site and future data releases; copies already downloaded cannot be recalled.'))}</p>
 <div class="notice notice-error" id="file-error" role="alert" tabindex="-1" hidden></div>
-<button class="btn btn-primary" type="button" id="file-btn">${esc(t('File this report'))}</button>
+<p class="meta" id="file-receipt-note">${t(RECEIPT_NOTE_TEXT)}</p>
+<button class="btn btn-primary" type="button" id="file-btn" aria-describedby="file-receipt-note">${esc(t('File this report'))}</button>
 <button class="btn btn-secondary" type="button" data-go="details">${esc(t('Edit details'))}</button>
 </section>
 
@@ -630,6 +669,14 @@ export type DeleteView =
   | { kind: 'confirm'; code: string }
   | { kind: 'result'; status: 'deleted' | 'already_deleted' | 'not_found'; message: string };
 
+/**
+ * What happens without the receipt, the same on /delete and the privacy page
+ * (#lost-receipt): no lookup is possible (docs/threat-model.md, "Lost
+ * receipt"); support can act only on published patterns, through a flag.
+ */
+export const LOST_CODE_TEXT =
+  'Lost your code? Support cannot find or delete a report without it, because nothing else links a report to you. What support can do: if a published pattern harms you, flag it with the <a href="/privacy#contest">private flag form</a> or email <a href="mailto:{email}">{email}</a>. The pattern is taken out of public view while it is reviewed, and stays out if the flag is upheld.';
+
 /** v.error and v.message arrive already translated (src/app.ts). */
 export function deletePage(ctx: PageCtx, v: DeleteView): string {
   let inner = '';
@@ -646,7 +693,7 @@ ${storedReceiptsSection(ctx)}
 <button class="btn btn-primary" type="submit">${esc(t('Continue'))}</button>
 </form>
 <p class="meta">${t('Deleting removes the report from counts and patterns on this site and from all future data releases. Copies that other people already downloaded cannot be recalled. <a href="/privacy#deletion">Deletion details</a>')}</p>
-<p class="meta">${t('Lost your code? We cannot look a report up without it. If a published page harms you, use the <a href="/privacy#contest">private flag form</a> instead.')}</p>`;
+<p class="meta" id="lost-code">${t(LOST_CODE_TEXT, { email: esc(ctx.cfg.abuseContact) })}</p>`;
   } else if (v.kind === 'confirm') {
     inner = `<h1>${esc(t('Delete this report?'))}</h1>
 <p>${esc(t('This permanently removes the report linked to the code you entered. It cannot be undone.'))}</p>
@@ -687,7 +734,7 @@ function storedReceiptsSection(ctx: PageCtx): string {
 <ul class="stored-receipts-list"></ul>
 <div class="stored-receipts-forget">
 <button class="btn btn-secondary" type="button" id="forget-receipts">${esc(t('Remove these codes from this device'))}</button>
-<p class="meta">${t('This does <strong>not</strong> delete any report. It only erases the saved codes from this browser. Afterwards, deleting one of these reports needs its receipt code, or an email to <a href="mailto:{email}">{email}</a>.', { email: esc(ctx.cfg.abuseContact) })}</p>
+<p class="meta">${t('This does <strong>not</strong> delete any report. It only erases the saved codes from this browser. Afterwards, deleting one of these reports needs its receipt code, so keep a copy first if you may want to delete one later.')}</p>
 </div>
 </section>
 <p class="notice notice-info" id="forget-status" role="status" tabindex="-1" hidden></p>`;
@@ -733,17 +780,26 @@ export function patternsPage(ctx: PageCtx, patterns: Pattern[]): string {
   };
   const rules = esc(rulesVersionsText());
   const grammar = esc(SKELETON_GRAMMAR_VERSION);
+  // Empty pilot: the status comes first, under the introduction, with the
+  // fictional example and a way to contribute (the home page's empty state).
+  const empty =
+    patterns.length === 0
+      ? `<div class="empty-box" id="patterns-empty"><img src="/static/img/pattern-illustration.svg" alt="" width="560" height="240"><div>
+${t('<p class="status-mark">Pilot in progress</p>\n<p class="empty">No pattern has been published yet.</p>')}
+<p>${t('File a spam text to help surface the first one.')}</p>
+<p><a class="btn btn-primary" href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
+</div></div>
+<figure class="example-script">
+<figcaption>${t('<span class="example-label">Illustrative example</span> What a published script looks like after scrubbing. This is made up, not a real report.')}</figcaption>
+<p class="scrubbed sample">${esc(illustrativeScriptText())}</p>
+</figure>`
+      : '';
   const body = `<div class="prose">
+${empty}
 <p>${esc(reviewTriggerText())} ${t('A published pattern goes back to review if its matching templates change, and leaves this page if deletions take it below {n} reports.', { n: PATTERN_THRESHOLD })}</p>
 ${correctionLine(ctx.cfg)}
 ${tierExplain()}
-${
-  patterns.length === 0
-    ? `<div class="empty-box"><img src="/static/img/pattern-illustration.svg" alt="" width="560" height="240"><div>
-${t('<p class="status-mark">Pilot in progress</p>\n<p class="empty">No pattern has been published yet.</p>')}
-</div></div>`
-    : `<ul class="pattern-list">${patterns.map(patternCard).join('')}</ul>`
-}
+${patterns.length ? `<ul class="pattern-list">${patterns.map(patternCard).join('')}</ul>` : ''}
 <p class="meta">${t('{rules} · Skeleton grammar {grammar}. <a href="/methodology#clustering">How patterns are matched</a> · <a href="/methodology#review">How review works</a>. To contest a pattern privately, use the <a href="/privacy#contest">private flag form</a>.', { rules, grammar })}</p>
 <section class="sources" aria-labelledby="sources-h">
 ${t('<h2 id="sources-h">Sources</h2>\n<ul class="meta">\n<li>Published patterns: <span class="num">{count}</span>, from reports filed on this site. Each has at least {n} eligible matching reports and was published after maintainer review.</li>\n<li>Matching rules: {rules} · Skeleton grammar {grammar}. <a href="/methodology#versions">Rules versions</a>.</li>\n<li>Method: <a href="/methodology#clustering">How patterns are matched</a> · <a href="/methodology#review">How review works</a>.</li>\n</ul>', {
@@ -821,6 +877,7 @@ export function dataPage(ctx: PageCtx): string {
 <section class="notice notice-info" aria-labelledby="scope-h">
 <h2 id="scope-h">${t('No data release yet')}</h2>
 <p>${t('This site has not released any data. There is no feed and no download, and there are no report-level records of any kind. When a release is approved, it will contain only the aggregate counts described below, and this page will show its date and version.')}</p>
+<p>${t('Until then, the dashboard shows live report counts by sender area code.')} <a href="/">${t('View current report counts')}<span aria-hidden="true"> →</span></a></p>
 </section>
 <h2>${t('What a release will contain')}</h2>
 <p>${t('Separate marginal counts, never joined together:')}</p>
@@ -909,9 +966,17 @@ export function connectionDedupEnabled(c: PageCtx['cfg']): boolean {
   return c.trustedProxies.length > 0;
 }
 
+/**
+ * The aggregate view counter on the privacy page (id="visit-count"): both
+ * dimensions src/app.ts counts (page_views by path, lang_views by interface
+ * language), as separate totals.
+ */
+export const VISIT_COUNT_TEXT =
+  'The server keeps aggregate running totals of page views, counted two ways: by page (which page was viewed) and by interface language (English, Spanish or Vietnamese, from the ?lang= in the page address). These are two separate totals, never joined to each other or to anything about you. It also keeps the number of counted reports on file. All of these are published at <a href="/stats">/stats</a>. It stores no IP address, browser details, query string, visit time or identifier, and no script on the page is involved.';
+
 /** The language-preference disclosure on the privacy page (id="language-pref"). */
 export const LANGUAGE_PREF_TEXT =
-  'If you choose a language with the flags at the top of the page, your browser remembers it in its local storage on this device (one setting, “stm-lang”), so the site opens in that language next time. It is never sent to the server, except as the ?lang= in the page address.';
+  'If you choose a language with the language menu at the top of the page or the flags at the bottom, your browser remembers it in its local storage on this device (one setting, “stm-lang”), so the site opens in that language next time. It is never sent to the server, except as the ?lang= in the page address.';
 
 /** The opt-out findings list disclosure on the privacy page (id="findings-list"). */
 export const FINDINGS_LIST_TEXT =
@@ -923,7 +988,7 @@ export const OPTOUT_PROGRESS_TEXT =
 
 /** The light/dark theme disclosure on the privacy page (id="theme-pref"); see /static/js/theme.js. */
 export const THEME_PREF_TEXT =
-  'If you switch between the light and dark theme with the button at the top of the page, your browser remembers the choice in its local storage on this device (one setting, “spam-patterns-theme”). Until you choose, the site follows your device’s setting. The choice is never sent to the server.';
+  'If you choose Light or Dark with the theme control at the top of the page, your browser remembers the choice in its local storage on this device (one setting, “spam-patterns-theme”). Choosing System removes that setting, and the site follows your device’s setting again, as it does until you choose. The choice is never sent to the server.';
 
 export function privacyPage(ctx: PageCtx, flagResult?: { ok: boolean; message: string }): string {
   const c = ctx.cfg;
@@ -969,13 +1034,13 @@ ${
 ${t('<tr><td>Deletion receipt</td><td>Only a scrambled version</td><td>No</td></tr>')}
 </tbody></table>
 <p>${t('There are no accounts, cookies, analytics, tracking pixels, or third-party scripts.')}</p>
-<p id="visit-count">${t('The server keeps one running total of views for each page (which page, nothing about you) and the number of counted reports on file, published at <a href="/stats">/stats</a>. It stores no IP address, browser details, query string, visit time or identifier, and no script on the page is involved.')}</p>
+<p id="visit-count">${t(VISIT_COUNT_TEXT)} ${t('These totals are kept by this app. They are separate from the hosting provider’s own request logs, which do record IP addresses: see <a href="#hosting-logs">hosting logs</a> below.')}</p>
 <p id="offline-files">${t('The site’s service worker stores copies of the app’s own files (styles, scripts, icons, the report page and the on-device text-recognition files) on your device only, so repeat visits load faster. It stores no report data. You can remove it by clearing this site’s data in your browser settings.')}</p>
 <p id="language-pref">${t(LANGUAGE_PREF_TEXT)}</p>
 <p id="findings-list">${t(FINDINGS_LIST_TEXT)}</p>
 <p id="optout-progress">${t(OPTOUT_PROGRESS_TEXT)}</p>
 <p id="theme-pref">${t(THEME_PREF_TEXT)}</p>
-<p>${t('This table describes what this app keeps. The hosting provider runs its own network and HTTP logging, separately from the app. The official instance is hosted on Railway, whose HTTP logs record the IP address each request came from (<a href="https://docs.railway.com/observability/logs">Railway’s log documentation</a>). How long Railway keeps them is set by Railway, not by this site: see <a href="https://railway.com/legal/privacy">Railway’s privacy policy</a>.')}</p>
+<p id="hosting-logs">${t('This table describes what this app keeps. The hosting provider runs its own network and HTTP logging, separately from the app. The official instance is hosted on Railway, whose HTTP logs record the IP address each request came from (<a href="https://docs.railway.com/observability/logs">Railway’s log documentation</a>). How long Railway keeps them is set by Railway, not by this site: see <a href="https://railway.com/legal/privacy">Railway’s privacy policy</a>.')}</p>
 
 <h2 id="hash">${t('The keyed hash, honestly')}</h2>
 <p>${
@@ -1007,7 +1072,14 @@ ${
 
 <h2 id="deletion">${t('Deletion')}</h2>
 <p>${t(
-    'Your receipt code is the only way to delete a report. We store only a scrambled version of it, so we cannot recover it. Deleting removes the report at once from counts and patterns, and from every future data release. A pattern that falls below {n} reports disappears. Copies already downloaded cannot be recalled. Backups are kept for at most 7 days, and a restore re-applies the deletion list so a deleted report does not come back.',
+    'Your receipt code is how you delete a report yourself: enter it on the <a href="/delete">delete page</a> at any time. We store only a scrambled version of it, so we cannot recover it, and nothing else links a report to you, so support cannot find or delete a report without its code.',
+  )}</p>
+<p id="lost-receipt">${t(
+    'If you lose the code, here is exactly what support can do. Support can take a published pattern out of public view: flag it with the <a href="#contest">private flag form</a> or email <a href="mailto:{email}">{email}</a>, and it is hidden while it is reviewed and stays hidden if the flag is upheld. Support can also answer questions about how deletion works. Support cannot remove a single report from the counts without its code.',
+    { email: esc(c.abuseContact) },
+  )}</p>
+<p>${t(
+    'Deleting removes the report at once from counts and patterns, and from every future data release. A pattern that falls below {n} reports disappears. Copies already downloaded cannot be recalled. Backups are kept for at most 7 days, and a restore re-applies the deletion list so a deleted report does not come back.',
     { n: PATTERN_THRESHOLD },
   )}</p>
 <p id="device-codes">${t('Deletion codes are kept only in your browser’s local storage on your own device (at most 5, for up to 90 days). The server never receives or stores these saved copies, except at the moment you use one to delete a report. To erase them, use <strong>Remove these codes from this device</strong> on the <a href="/delete">delete page</a>, or clear this site’s data in your browser.')}</p>

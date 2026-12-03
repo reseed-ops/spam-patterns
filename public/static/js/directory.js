@@ -306,12 +306,21 @@
   var sortEl = $('dir-sort');
   var countEl = $('dir-count');
   var empty = $('dir-empty');
+  var moreLabel = $('dir-more-label');
   var lastCount = '';
 
   function current() {
     var f = {};
     for (var k in F) if (F[k]) f[k] = F[k].value;
     return f;
+  }
+
+  // The filters under "More filters" that are set, so the closed summary
+  // still says when they narrow the list.
+  function moreInUse() {
+    var n = 0;
+    for (var k in F) if (F[k] && k !== 'q' && k !== 'jur' && F[k].value) n++;
+    return n;
   }
 
   function applyFilters(announce) {
@@ -325,11 +334,22 @@
     if (announce !== false || text !== lastCount) countEl.textContent = text;
     lastCount = text;
     empty.hidden = shown.length > 0;
+    if (moreLabel) {
+      var n = moreInUse();
+      moreLabel.textContent = n ? t('More filters ({n} in use)', { n: n }) : t('More filters');
+    }
   }
 
   function reset() {
     for (var k in F) if (F[k]) F[k].value = '';
     if (sortEl) sortEl.value = 'category';
+    applyFilters(true);
+  }
+
+  // Every filter back to its default except the search text (and the sort,
+  // which hides nothing), so a search can be broadened without retyping it.
+  function clearKeepSearch() {
+    for (var k in F) if (F[k] && k !== 'q') F[k].value = '';
     applyFilters(true);
   }
 
@@ -340,5 +360,7 @@
   if (sortEl) sortEl.addEventListener('change', function () { applyFilters(true); });
   $('dir-reset').addEventListener('click', function () { reset(); F.q.focus(); });
   $('dir-empty-reset').addEventListener('click', function () { reset(); F.q.focus(); });
+  var keep = $('dir-empty-keep');
+  if (keep) keep.addEventListener('click', function () { clearKeepSearch(); F.q.focus(); });
   applyFilters(false);
 })(typeof window !== 'undefined' ? window : globalThis);

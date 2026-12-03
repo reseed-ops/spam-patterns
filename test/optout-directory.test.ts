@@ -260,10 +260,18 @@ describe('browser: /opt-out directory and progress', { skip }, () => {
       assert.equal((await visible(page)).length, ENTRIES.length);
       assert.equal(await page.textContent('#dir-count'), `Showing ${ENTRIES.length} of ${ENTRIES.length} entries.`);
 
+      // Search and location lead; the other filters wait under "More filters".
+      assert.equal(await page.isVisible('#dir-q'), true);
+      assert.equal(await page.isVisible('#dir-jur'), true);
+      assert.equal(await page.isVisible('#dir-cat'), false, 'category is under More filters');
+      assert.equal(await page.textContent('#dir-more-label'), 'More filters');
+
       await page.fill('#dir-q', 'truthfinder');
       assert.deepEqual(await visible(page), ['peopleconnect']);
       await page.fill('#dir-q', '');
+      await page.click('#dir-more > summary');
       await page.selectOption('#dir-cat', 'credit-identity');
+      assert.equal(await page.textContent('#dir-more-label'), 'More filters (1 in use)');
       assert.deepEqual(await visible(page), ['equifax-freeze', 'experian-freeze', 'transunion-freeze', 'innovis-freeze']);
       await page.selectOption('#dir-cost', 'paid');
       assert.deepEqual(await visible(page), []);
@@ -272,6 +280,20 @@ describe('browser: /opt-out directory and progress', { skip }, () => {
       await page.click('#dir-empty-reset');
       assert.equal((await visible(page)).length, ENTRIES.length);
       assert.equal(await page.isVisible('#dir-empty'), false);
+      assert.equal(await page.textContent('#dir-more-label'), 'More filters');
+
+      // No results with a search: clear the filters but keep the typed search.
+      await page.fill('#dir-q', 'equifax');
+      await page.selectOption('#dir-cost', 'paid');
+      assert.deepEqual(await visible(page), []);
+      assert.equal(await page.isVisible('#dir-empty-keep'), true);
+      await page.click('#dir-empty-keep');
+      assert.equal(await page.inputValue('#dir-q'), 'equifax', 'search kept');
+      assert.equal(await page.inputValue('#dir-cost'), '', 'filter cleared');
+      const kept = await visible(page);
+      assert.ok(kept.includes('equifax-freeze') && kept.length < ENTRIES.length, `search still applied: ${kept.join(', ')}`);
+      assert.equal(await page.evaluate('document.activeElement.id'), 'dir-q');
+      await page.fill('#dir-q', '');
 
       await page.selectOption('#dir-jur', 'GLOBAL');
       const global = await visible(page);
@@ -324,6 +346,7 @@ describe('browser: /opt-out directory and progress', { skip }, () => {
     assert.equal(await page.inputValue('select.prog[data-id="whitepages"]'), 'submitted');
     assert.equal(await page.textContent('#pg-done'), '1');
 
+    await page.click('#dir-more > summary');
     await page.selectOption('#dir-prog', 'done');
     assert.deepEqual(await visible(page), ['spokeo']);
     await page.selectOption('#dir-prog', '');

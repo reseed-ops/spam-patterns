@@ -240,23 +240,25 @@ function option(value: string, label: string, selected = false): string {
 // ---------------- sections ----------------
 
 function introSection(): string {
-  return `<p>${t('Personal information is collected, aggregated and distributed by data brokers, people-search websites, advertising networks and online services. Reducing the availability of this information may make it harder for unsolicited marketers and scammers to target you.')}</p>
+  return `<p>${t('People-search sites publish your name, past and current addresses, phone numbers, relatives and more, collected from public records and other sources. Anyone can look you up. Taking yourself off them leaves less of your information in circulation for scammers and spammers to use.')}</p>
+<p>${t('Personal information is collected, aggregated and distributed by data brokers, people-search websites, advertising networks and online services. Reducing the availability of this information may make it harder for unsolicited marketers and scammers to target you.')}</p>
 <p>${t('This free resource helps you locate official removal forms, prepare privacy requests and manage your opt-outs.')}</p>
 <ul class="checks intro-checks">
 <li>${t('Direct links to official privacy and removal resources.')}</li>
 <li>${t('No Spam Patterns account required.')}</li>
 <li>${t('Prepare requests locally in your browser.')}</li>
 <li>${t('Complete requests yourself or with an AI assistant.')}</li>
-</ul>
-<p class="notice notice-info">${t('Removing your information can reduce exposure, but it cannot guarantee that unwanted messages will stop. People-search sites are one possible source of your details; where a particular spam message came from is usually not known.')}</p>`;
+</ul>`;
 }
 
+// In page order: the directory (search first) and the visitor's progress
+// come before the guidance.
 const JUMPS: Array<[string, string]> = [
+  ['directory', 'Directory'],
+  ['progress', 'Your progress'],
   ['safety', 'Spam just arrived'],
   ['quick-start', 'Quick start'],
   ['drop', 'California DROP'],
-  ['progress', 'Your progress'],
-  ['directory', 'Directory'],
   ['builder', 'Email generator'],
   ['ai', 'AI prompt'],
   ['start', 'Find your listings'],
@@ -325,8 +327,8 @@ function dropSection(): string {
 
 function progressSection(): string {
   return `<section aria-labelledby="progress"><h2 id="progress">${t('Your opt-out progress')}</h2>
-<p>${t('Track the opt-outs you have done. Set a status on any row of the directory below. To note listings you have found, use the <a href="#tracker">listings tracker</a> instead.')}</p>
-<noscript><p class="notice notice-info">${t('Progress tracking needs JavaScript. The directory below works without it.')}</p></noscript>
+<p>${t('Track the opt-outs you have done. Set a status on any row of the directory above. To note listings you have found, use the <a href="#tracker">listings tracker</a> instead.')}</p>
+<noscript><p class="notice notice-info">${t('Progress tracking needs JavaScript. The directory above works without it.')}</p></noscript>
 <div id="progress-app" class="panel progress-panel" hidden>
 <dl class="kpis progress-kpis">
 <div class="kpi"><dt class="eyebrow">${t('Entries')}</dt><dd class="kpi-num" id="pg-total">${ENTRIES.length}</dd></div>
@@ -356,21 +358,30 @@ function directorySection(): string {
     .map((k) => option(k, t(TYPE_LABEL[k])))
     .join('');
   const backlog = DATASET.research_backlog;
+  // Search by organization or brand and the location filter lead; the other
+  // filters and the sort sit under "More filters" (#dir-more).
   return `<section aria-labelledby="directory"><h2 id="directory">${t('Opt-out directory')}</h2>
-<p>${t('People-search sites publish your name, past and current addresses, phone numbers, relatives and more, collected from public records and other sources. Anyone can look you up. Taking yourself off them leaves less of your information in circulation for scammers and spammers to use.')}</p>
-<p>${t('Every link goes to the organization’s own page, or to a government page about it. Open <strong>Details</strong> on a row for what it covers, what it asks for, our sources and when we last checked.')}</p>
+<p>${t('Find the official opt-out page for an organization or brand: search by name, or choose where you live.')}</p>
 <div id="dir-tools" class="dir-tools panel" hidden>
+<div class="dir-filters dir-main">
+<div class="field dir-search"><label for="dir-q">${t('Organization or brand')}</label><input id="dir-q" type="search" autocomplete="off" maxlength="80" aria-describedby="dir-q-help"><p class="help" id="dir-q-help">${t('Name, other brand names, category or notes.')}</p></div>
+<div class="field dir-where"><label for="dir-jur">${t('Where you live')}</label><select id="dir-jur">${option('', t('Any location'))}${option('US', t('United States'))}${option('US-CA', t('California'))}${option('GLOBAL', t('Outside the US'))}</select></div>
+</div>
+<details class="dir-more" id="dir-more"><summary><span id="dir-more-label">${t('More filters')}</span></summary>
 <div class="dir-filters">
-<div class="field dir-search"><label for="dir-q">${t('Search')}</label><input id="dir-q" type="search" autocomplete="off" maxlength="80" aria-describedby="dir-q-help"><p class="help" id="dir-q-help">${t('Name, other brand names, category or notes.')}</p></div>
 <div class="field"><label for="dir-cat">${t('Category')}</label><select id="dir-cat">${option('', t('All categories'))}${cats}</select></div>
-<div class="field"><label for="dir-jur">${t('Where you live')}</label><select id="dir-jur">${option('', t('Any location'))}${option('US', t('United States'))}${option('US-CA', t('California'))}${option('GLOBAL', t('Outside the US'))}</select></div>
 <div class="field"><label for="dir-type">${t('Request type')}</label><select id="dir-type">${option('', t('All request types'))}${types}</select></div>
 <div class="field"><label for="dir-status">${t('Our check')}</label><select id="dir-status">${option('', t('All statuses'))}${statuses}</select></div>
 <div class="field"><label for="dir-cost">${t('Cost')}</label><select id="dir-cost">${option('', t('Any cost'))}${option('free', t('Free'))}${option('paid', t('Paid'))}${option('unknown', t('Not stated'))}</select></div>
 <div class="field"><label for="dir-prog">${t('Your progress')}</label><select id="dir-prog">${option('', t('All entries'))}${option('todo', t('Still to do'))}${option('done', t('Confirmed complete'))}</select></div>
 <div class="field"><label for="dir-sort">${t('Sort by')}</label><select id="dir-sort">${option('category', t('Category'))}${option('name', t('Name (A–Z)'))}${option('verified', t('Most recently confirmed'))}</select></div>
 </div>
+</details>
 <p class="dir-count-row"><span id="dir-count" class="mono" role="status"></span> <button class="btn btn-secondary" type="button" id="dir-reset">${t('Reset filters')}</button></p>
+</div>
+<div class="dir-safety">
+<p>${t('Every link goes to the organization’s own page, or to a government page about it. Open <strong>Details</strong> on a row for what it covers, what it asks for, our sources and when we last checked.')}</p>
+<p class="notice notice-info">${t('Removing your information can reduce exposure, but it cannot guarantee that unwanted messages will stop. People-search sites are one possible source of your details; where a particular spam message came from is usually not known.')} ${t('Got a spam text just now? <a href="#safety">What to do first</a>.')}</p>
 </div>
 <div class="table-scroll dir-scroll" role="region" aria-labelledby="dir-caption" tabindex="0">
 <table class="data-table dir-table" id="dir-table">
@@ -381,7 +392,7 @@ ${ENTRIES.map(entryRow).join('\n')}
 </tbody>
 </table>
 </div>
-<div id="dir-empty" class="empty-box" hidden><p class="empty">${t('No entries match these filters.')}</p><p><button class="btn btn-secondary" type="button" id="dir-empty-reset">${t('Reset filters')}</button></p></div>
+<div id="dir-empty" class="empty-box" hidden><p class="empty">${t('No entries match these filters.')}</p><p class="dir-empty-actions"><button class="btn btn-primary" type="button" id="dir-empty-keep">${t('Clear filters and keep search')}</button> <button class="btn btn-secondary" type="button" id="dir-empty-reset">${t('Reset filters')}</button></p></div>
 <details class="backlog"><summary>${t('Not listed yet ({n})', { n: backlog.length })}</summary>
 <p>${t('These are on our research list. We do not list an organization until we have checked its official page, so they have no links here.')}</p>
 <ul class="backlog-list">${backlog.map((b) => `<li>${esc(tName(b.name))} <span class="meta">(${esc(t(categoryLabel(b.category)))} · ${esc(t(STATUS_LABEL[b.status]))})</span></li>`).join('')}</ul>
@@ -668,6 +679,8 @@ function furtherSection(): string {
 function clientMessages(): string {
   const keys = [
     'Showing {shown} of {total} entries.',
+    'More filters',
+    'More filters ({n} in use)',
     '{done} of {applicable} applicable entries confirmed complete ({pct}%).',
     'No applicable entries: everything is marked Not applicable.',
     'Saved in this browser.',
@@ -700,16 +713,18 @@ export function optOutPage(ctx: PageCtx): string {
     title: t('Personal Data Removal & Opt-Out Center'),
     html: `<p class="lead">${t('Reduce your exposure to spam, unwanted marketing, identity theft and online tracking.')}</p>`,
   };
+  // Finding an official route comes first: the directory (search, location,
+  // matching links), then progress tracking, then the guidance.
   const body = `<div class="optout">
+${directorySection()}
+${progressSection()}
 <div class="prose">
-${introSection()}
 ${jumpLinks()}
+${introSection()}
 ${safetySection()}
 ${quickStartSection()}
 ${dropSection()}
 </div>
-${progressSection()}
-${directorySection()}
 <div class="tools-grid" id="tools">
 ${builderSection()}
 ${aiSection()}

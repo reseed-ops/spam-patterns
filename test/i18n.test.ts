@@ -154,7 +154,16 @@ describe('i18n pages', () => {
         const url = lang ? `${path}${path.includes('?') ? '&' : '?'}lang=${lang}` : path;
         const { text } = await get(s.base, url);
         const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));
-        assert.ok(!header.includes('lang-switch') && !header.includes('hreflang='), `${url}: no flags in the header`);
+        assert.ok(!header.includes('lang-switch') && !header.includes('<svg viewBox="0 0 30 20"'), `${url}: no flags in the header`);
+        // The header's language menu names each language in that language, as plain ?lang= links.
+        const menu = /<details class="hd-drop lang-menu"><summary class="hd-ctl">([\s\S]*?)<\/summary><nav class="hd-pop" aria-label="[^"]+">(.*?)<\/nav><\/details>/.exec(header);
+        assert.ok(menu, `${url}: language menu in the header`);
+        const names = [...menu[2]!.matchAll(/<a href="([^"]*)" hreflang="(\w+)" lang="\w+"(?: aria-current="true")?>([^<]+)<\/a>/g)];
+        assert.deepEqual(names.map((n) => [n[2], n[3]]), [['en', 'English'], ['es', 'Español'], ['vi', 'Tiếng Việt']], `${url}: visible language names`);
+        for (const n of names) assert.match(n[1]!, new RegExp(`(?:\\?|&amp;)lang=${n[2]}$`), `${url}: menu link carries ?lang=`);
+        assert.deepEqual([...menu[2]!.matchAll(/hreflang="(\w+)" lang="\w+" aria-current="true"/g)].map((m) => m[1]), [lang || 'en'], `${url}: one current language`);
+        const curName = { en: 'English', es: 'Español', vi: 'Tiếng Việt' }[(lang || 'en') as 'en' | 'es' | 'vi'];
+        assert.ok(menu[1]!.includes(`<span class="lang-name">${curName}</span>`), `${url}: the closed menu shows the current language`);
         const footer = text.slice(text.indexOf('<footer'), text.indexOf('</footer>'));
         const sw = /<nav class="lang-switch" aria-label="[^"]+">(.*?)<\/nav>/.exec(footer);
         assert.ok(sw, `${url}: switcher in the footer`);

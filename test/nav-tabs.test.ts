@@ -3,9 +3,10 @@
 // order. The tab for the current route carries aria-current: "page" on the
 // tab's own page, "location" on a page inside its section (/patterns/<id>,
 // /junk-mail and /scams under "Opt out & resources"). Pages outside every
-// section select no tab. There is no Menu button or toggle: on narrow
-// screens the strip scrolls sideways inside itself. The footer nav stays
-// plain links.
+// section select no tab. At 760px and narrower the strip is hidden and a
+// visible Menu (a <details> disclosure in the header, no script needed) lists
+// the same five destinations, so no tab can scroll out of sight; the report
+// button stays in the header. The footer nav stays plain links.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
@@ -31,6 +32,11 @@ function mainNav(html: string): string {
   assert.ok(m, 'main nav missing');
   return m[1]!;
 }
+function mobileMenu(html: string): string {
+  const m = /<details class="hd-drop nav-menu"><summary class="hd-ctl"><span class="hd-ico" aria-hidden="true">☰<\/span>[^<]+<\/summary><nav class="hd-pop" aria-label="[^"]+">(.*?)<\/nav><\/details>/.exec(html);
+  assert.ok(m, 'narrow-screen Menu missing');
+  return m[1]!;
+}
 const currents = (nav: string) => [...nav.matchAll(/<a href="([^"]+)" aria-current="(page|location)">/g)].map((m) => [m[1], m[2]]);
 
 describe('main nav: folder tabs', () => {
@@ -49,8 +55,11 @@ describe('main nav: folder tabs', () => {
       const expected = LINKS.map(([h, l]) => `<a href="${h}"${h === current ? ' aria-current="page"' : ''}>${l}</a>`).join('');
       assert.equal(mainNav(text), expected);
       const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));
-      assert.equal(header.match(/aria-current=/g)?.length, 1, 'exactly one selected tab, in the header');
-      assert.equal(text.split('class="nav-tabs"').length - 1, 1, 'one main nav (no separate mobile copy)');
+      // One selected tab, the same destination selected in the Menu, and the current language.
+      assert.equal(header.match(/aria-current="(page|location)"/g)?.length, 2, 'the tab and its Menu entry');
+      assert.equal(header.match(/aria-current="true"/g)?.length, 1, 'the current language');
+      assert.equal(mobileMenu(text), expected, 'the Menu lists the same five destinations');
+      assert.equal(text.split('class="nav-tabs"').length - 1, 1, 'one tab strip');
     });
   }
 
@@ -101,18 +110,35 @@ describe('main nav: folder tabs', () => {
   }
 
   for (const [current] of LINKS) {
-    it(`${current}: no Menu button, toggle or collapsible nav anywhere on the page`, async () => {
+    it(`${current}: a visible "Menu" disclosure (no script, no toggle attributes) beside the report button`, async () => {
       const { text } = await get(s.base, current);
-      // Content may use <details> (the opt-out directory's row details); navigation may not.
-      const navs = [text.slice(text.indexOf('<header'), text.indexOf('</header>')), ...[...text.matchAll(/<nav\b[\s\S]*?<\/nav>/g)].map((m) => m[0])];
-      for (const n of navs) assert.ok(!/<(details|summary)\b/i.test(n), 'no <details>/<summary> in the header or any nav');
-      assert.ok(!/>\s*Menu\s*</.test(text), 'no element whose text is "Menu"');
-      assert.ok(!/aria-expanded|aria-controls|nav-toggle|menu-toggle/i.test(text), 'no toggle attributes or classes');
       const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));
-      assert.ok(!/\bhidden\b/.test(header), 'nothing in the header is hidden');
+      assert.match(header, /<summary class="hd-ctl"><span class="hd-ico" aria-hidden="true">☰<\/span>Menu<\/summary>/);
+      assert.match(header, /<nav class="hd-pop" aria-label="Main \(mobile\)">/);
+      // A native <details>: works without JavaScript, no ARIA toggle wiring to keep in sync.
+      assert.ok(!/aria-expanded|aria-controls|nav-toggle|menu-toggle/i.test(text), 'no toggle attributes or classes');
+      assert.ok(!/<[^>]*\shidden(?:[\s>=])/.test(header), 'nothing in the header has the hidden attribute');
       assert.match(header, /<a class="btn btn-primary btn-report" href="\/report">Report a spam text<\/a>/);
     });
   }
+
+  for (const [lang, menu] of [['es', 'Menú'], ['vi', 'Danh mục']] as const) {
+    it(`?lang=${lang}: the Menu is labeled in the page language and its links keep ?lang=`, async () => {
+      const { text } = await get(s.base, `/data?lang=${lang}`);
+      assert.ok(text.includes(`☰</span>${menu}</summary>`));
+      for (const m of mobileMenu(text).matchAll(/href="([^"]+)"/g)) assert.match(m[1]!, new RegExp(`[?&]lang=${lang}$`));
+    });
+  }
+
+  it('CSS: at 760px and narrower the strip is hidden and the Menu shown; above that the Menu is hidden', () => {
+    assert.match(css, /\.nav-menu \{ display: none; \}/);
+    const narrow = /@media \(max-width: 760px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    assert.match(narrow, /\.nav-tabs \{ display: none; \}/);
+    assert.match(narrow, /\.nav-menu \{ display: block;/);
+    assert.ok(!/\.btn-report \{[^}]*display: none/.test(css), 'the report button is never hidden');
+    // The drop-down list floats over the page, so opening it never makes the header taller.
+    assert.match(rule('.hd-pop'), /position: absolute/);
+  });
 
   it('the footer nav is untouched: no class, plain links', async () => {
     const { text } = await get(s.base, '/');

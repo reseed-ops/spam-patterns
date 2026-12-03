@@ -159,16 +159,49 @@ export const FLAG_SVG: Record<Lang, string> = {
   vi: `<svg viewBox="0 0 30 20" width="30" height="20" focusable="false"><rect width="30" height="20" fill="#DA251D"/><polygon fill="#FFCD00" points="15,4 16.35,8.14 20.71,8.15 17.19,10.71 18.53,14.85 15,12.3 11.47,14.85 12.81,10.71 9.29,8.15 13.65,8.14"/></svg>`,
 };
 
+/** The theme settings the header control offers, in order (theme.js uses the same values). */
+export const THEME_CHOICES: Array<[string, string]> = [
+  ['system', 'System'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+];
+
 /**
- * Light / dark switch for the header. Both labels are rendered in the page
- * language; app.css shows the one for the theme the button switches to, so
- * the label is right before any script runs. /static/js/theme.js sets
- * data-theme and aria-pressed and handles clicks. Hidden until theme.js has
- * set data-theme (without scripts the site stays light).
+ * Theme control for the header: System, Light or Dark, labeled in the page
+ * language. The select shows the current setting; /static/js/theme.js sets
+ * its value, applies a change and stores it (System removes the stored
+ * choice). Hidden until theme.js has set data-theme (without scripts the site
+ * stays light).
  */
-export function themeToggle(): string {
-  return `<button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false" aria-label="${esc(t('Dark mode'))}"><span class="theme-to-dark">☾ ${esc(t('Dark'))}</span><span class="theme-to-light">☀ ${esc(t('Light'))}</span></button>`;
+export function themeControl(): string {
+  const opts = THEME_CHOICES.map(([v, l]) => `<option value="${v}"${v === 'system' ? ' selected' : ''}>${esc(t(l))}</option>`).join('');
+  return `<label class="theme-ctl hd-ctl"><span class="visually-hidden">${esc(t('Color theme'))}</span><span class="hd-ico" aria-hidden="true">◐</span><select id="themeSelect" class="theme-select">${opts}</select></label>`;
 }
+
+/**
+ * Header language control: a disclosure whose list names each language in
+ * that language (English, Español, Tiếng Việt). The links are the same
+ * ?lang= links as the footer flags, so it works without scripts.
+ */
+export function langMenu(path: string): string {
+  const cur = currentLang();
+  const links = LANGS.map(
+    (l) => `<a href="${esc(pageUrl(l, path))}" hreflang="${l}" lang="${l}"${l === cur ? ' aria-current="true"' : ''}>${esc(LANG_NAME[l])}</a>`,
+  ).join('');
+  return `<details class="hd-drop lang-menu"><summary class="hd-ctl"><span class="visually-hidden">${esc(t('Language'))}: </span><span class="hd-ico" aria-hidden="true">${GLOBE_SVG}</span><span class="lang-name">${esc(LANG_NAME[cur])}</span><span class="lang-code" aria-hidden="true">${cur.toUpperCase()}</span></summary><nav class="hd-pop" aria-label="${esc(t('Language'))}">${links}</nav></details>`;
+}
+
+/**
+ * Narrow-screen Menu: every main destination in a disclosure. app.css shows
+ * it only where the folder-tab strip is hidden (760px and narrower); the
+ * report button stays in the header beside it.
+ */
+function navMenu(path: string): string {
+  return `<details class="hd-drop nav-menu"><summary class="hd-ctl"><span class="hd-ico" aria-hidden="true">☰</span>${esc(t('Menu'))}</summary><nav class="hd-pop" aria-label="${esc(t('Main (mobile)'))}">${NAV.map((n) => navLink(n, path)).join('')}</nav></details>`;
+}
+
+const GLOBE_SVG =
+  '<svg viewBox="0 0 16 16" width="14" height="14" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 8h13M8 1.5c2 2 2.8 4.2 2.8 6.5S10 12.5 8 14.5M8 1.5C6 3.5 5.2 5.7 5.2 8S6 12.5 8 14.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
 /** This page's URL (request path and query, lang replaced). */
 function pageUrl(lang: Lang | null, path: string): string {
@@ -230,9 +263,11 @@ ${scripts}
 <header class="site-header">
   <div class="header-bar"><div class="wrap header-row">
     <a class="wordmark" href="/">${LOGO_IMG(36)}Spam Patterns</a>
-    <p class="headmeta"><span>${esc(t('Public research / pilot'))}</span> <abbr title="${esc(LANG_NAME[lang])}">${lang.toUpperCase()}</abbr></p>
+    <p class="headmeta"><span>${esc(t('Public research / pilot'))}</span></p>
+    ${navMenu(o.path)}
     <div class="head-actions">
-      ${themeToggle()}
+      ${langMenu(o.path)}
+      ${themeControl()}
       <a class="btn btn-primary btn-report" href="/report">${esc(t('Report a spam text'))}</a>
     </div>
   </div></div>

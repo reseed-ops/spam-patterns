@@ -242,13 +242,38 @@ export const DICT_OPTOUT: Dict = {
     es: "Su progreso para darse de baja",
     vi: "Tiến độ gỡ tên của bạn",
   },
-  "Track the opt-outs you have done. Set a status on any row of the directory below. To note listings you have found, use the <a href=\"#tracker\">listings tracker</a> instead.": {
-    es: "Lleve la cuenta de las bajas que ha hecho. Ponga un estado en cualquier fila del directorio de abajo. Para anotar las fichas que ha encontrado, use mejor el <a href=\"#tracker\">registro de fichas</a>.",
-    vi: "Theo dõi các yêu cầu gỡ tên bạn đã làm. Đặt tình trạng cho bất kỳ dòng nào trong danh bạ bên dưới. Để ghi lại các hồ sơ bạn đã tìm thấy, hãy dùng <a href=\"#tracker\">bảng theo dõi hồ sơ</a>.",
+  "Track the opt-outs you have done. Set a status on any row of the directory above. To note listings you have found, use the <a href=\"#tracker\">listings tracker</a> instead.": {
+    es: "Lleve la cuenta de las bajas que ha hecho. Ponga un estado en cualquier fila del directorio de arriba. Para anotar las fichas que ha encontrado, use mejor el <a href=\"#tracker\">registro de fichas</a>.",
+    vi: "Theo dõi các yêu cầu gỡ tên bạn đã làm. Đặt tình trạng cho bất kỳ dòng nào trong danh bạ ở trên. Để ghi lại các hồ sơ bạn đã tìm thấy, hãy dùng <a href=\"#tracker\">bảng theo dõi hồ sơ</a>.",
   },
-  "Progress tracking needs JavaScript. The directory below works without it.": {
-    es: "El seguimiento del progreso necesita JavaScript. El directorio de abajo funciona sin él.",
-    vi: "Tính năng theo dõi tiến độ cần JavaScript. Danh bạ bên dưới vẫn dùng được khi không có JavaScript.",
+  "Progress tracking needs JavaScript. The directory above works without it.": {
+    es: "El seguimiento del progreso necesita JavaScript. El directorio de arriba funciona sin él.",
+    vi: "Tính năng theo dõi tiến độ cần JavaScript. Danh bạ ở trên vẫn dùng được khi không có JavaScript.",
+  },
+  // directory: search first (organization or brand, location), the rest under More filters
+  "Find the official opt-out page for an organization or brand: search by name, or choose where you live.": {
+    es: "Encuentre la página oficial para darse de baja de una organización o marca: busque por nombre o elija dónde vive.",
+    vi: "Tìm trang gỡ tên chính thức của một tổ chức hay thương hiệu: tìm theo tên, hoặc chọn nơi bạn sống.",
+  },
+  "Organization or brand": {
+    es: "Organización o marca",
+    vi: "Tổ chức hoặc thương hiệu",
+  },
+  "More filters": {
+    es: "Más filtros",
+    vi: "Thêm bộ lọc",
+  },
+  "More filters ({n} in use)": {
+    es: "Más filtros ({n} en uso)",
+    vi: "Thêm bộ lọc ({n} đang dùng)",
+  },
+  "Got a spam text just now? <a href=\"#safety\">What to do first</a>.": {
+    es: "¿Le acaba de llegar un mensaje de spam? <a href=\"#safety\">Qué hacer primero</a>.",
+    vi: "Bạn vừa nhận được tin nhắn rác? <a href=\"#safety\">Việc cần làm trước tiên</a>.",
+  },
+  "Clear filters and keep search": {
+    es: "Quitar filtros y mantener la búsqueda",
+    vi: "Bỏ bộ lọc, giữ từ khóa tìm kiếm",
   },
   "Entries": {
     es: "Entradas",

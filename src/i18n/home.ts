@@ -31,6 +31,15 @@ export const DICT_HOME: Dict = {
     vi: 'Việc gửi báo cáo góp phần vào hồ sơ công khai về các kịch bản tin nhắn rác lặp lại. Việc này không chặn người gửi và không gửi khiếu nại đến nhà mạng hay cơ quan quản lý.',
   },
   'How your report is protected': { es: 'Cómo se protege su reporte', vi: 'Báo cáo của bạn được bảo vệ như thế nào' },
+  // hero entry point (pages.ts heroCta): what filing does, beside the first report button
+  'File a spam text to add to this public research dashboard. Counted reports update the area-code totals, and three eligible matching reports trigger maintainer review.': {
+    es: 'Reporte un mensaje de spam para sumarlo a este panel público de investigación. Los reportes contados actualizan los totales por código de área, y tres reportes elegibles que coinciden pasan a revisión de un responsable del sitio.',
+    vi: 'Gửi một tin nhắn rác để bổ sung vào bảng nghiên cứu công khai này. Các báo cáo được tính sẽ cập nhật tổng số theo mã vùng, và khi có ba báo cáo hợp lệ trùng khớp, người duy trì sẽ xem xét.',
+  },
+  'Screenshots stay on your device. Nothing is saved until you choose <strong>File this report</strong>, and you get a private receipt code to delete the report later. <a href="/privacy">How your report is protected</a>': {
+    es: 'Las capturas de pantalla se quedan en su dispositivo. No se guarda nada hasta que elija <strong>Enviar este reporte</strong>, y recibe un código de recibo privado para eliminar el reporte más tarde. <a href="/privacy">Cómo se protege su reporte</a>',
+    vi: 'Ảnh chụp màn hình được giữ trên thiết bị của bạn. Không có gì được lưu cho đến khi bạn chọn <strong>Gửi báo cáo này</strong>, và bạn nhận được một mã biên nhận riêng để xóa báo cáo sau này. <a href="/privacy">Báo cáo của bạn được bảo vệ như thế nào</a>',
+  },
   'No account': { es: 'Sin cuenta', vi: 'Không cần tài khoản' },
   'Screenshots read on your device': { es: 'Capturas de pantalla leídas en su dispositivo', vi: 'Ảnh chụp màn hình được đọc trên thiết bị của bạn' },
   'Delete a report later': { es: 'Elimine un reporte más tarde', vi: 'Có thể xóa báo cáo sau' },

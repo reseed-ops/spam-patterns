@@ -57,15 +57,37 @@ p { margin: 0 0 10px; }
 .wordmark:hover { color: #fff; text-decoration: none; }
 .wordmark .logo { width: 36px; height: 36px; flex: none; }
 .headmeta { display: flex; gap: 20px; align-items: center; margin: 0; color: var(--navy-meta); font: 11px/1.5 var(--mono); letter-spacing: .03em; text-transform: uppercase; }
-.headmeta abbr { text-decoration: none; border: 0; cursor: help; }
 .site-header :focus-visible { box-shadow: 0 0 0 2px var(--navy); outline-color: #fff; }
-/* theme toggle (dual-theme kit): next to the report button. Hidden until
-   theme.js has set data-theme; the label names the theme it switches to. */
+/* header controls: language menu, theme control (System / Light / Dark) and,
+   at 640px and narrower, the Menu. All share .hd-ctl (outlined, on navy).
+   The theme control is hidden until theme.js has set data-theme. The
+   drop-downs are <details class="hd-drop">; their lists (.hd-pop) float
+   over the page, so opening one never makes the header taller. The Menu
+   shows at 760px and narrower, where the tab strip is hidden. */
 .head-actions { display: flex; align-items: center; gap: 8px; }
-.theme-toggle { display: none; align-items: center; min-height: 36px; font: 400 13px/18px var(--font); color: #D5E2F4; background: transparent; border: 1px solid #62758E; border-radius: var(--radius); padding: 8px 10px; cursor: pointer; white-space: nowrap; }
-:root[data-theme] .theme-toggle { display: inline-flex; }
-.theme-toggle:hover { background: #263B53; }
-:root[data-theme="dark"] .theme-to-dark, :root:not([data-theme="dark"]) .theme-to-light { display: none; }
+.hd-ctl { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font: 400 13px/18px var(--font); color: #D5E2F4; background: transparent; border: 1px solid #62758E; border-radius: var(--radius); padding: 8px 10px; cursor: pointer; white-space: nowrap; }
+.hd-ctl:hover { background: #263B53; }
+.hd-ico { display: inline-flex; line-height: 1; }
+.theme-ctl { display: none; padding: 0 0 0 9px; position: relative; }
+:root[data-theme] .theme-ctl { display: inline-flex; }
+.theme-select { appearance: none; font: inherit; color: inherit; background: transparent; border: 0; min-height: 34px; padding: 0 22px 0 0; cursor: pointer; }
+.theme-ctl::after { content: "▾"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 11px; }
+.theme-select:focus-visible { outline: none; box-shadow: none; }
+.theme-ctl:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 2px var(--navy); }
+.theme-select option { color: var(--text); background: var(--surface); }
+.hd-drop { position: relative; }
+.hd-drop > summary { list-style: none; }
+.hd-drop > summary::-webkit-details-marker { display: none; }
+.hd-drop > summary::after { content: "▾"; font-size: 11px; }
+.hd-drop[open] > summary { background: #263B53; }
+.hd-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; min-width: 190px; padding: 4px 0; background: var(--surface); border: 1px solid var(--divider); border-radius: var(--radius); box-shadow: 0 6px 18px rgba(16, 25, 35, .22); }
+.nav-menu .hd-pop { left: auto; right: 0; }
+.hd-pop a { display: block; padding: 10px 14px; color: var(--text); font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; }
+.hd-pop a:hover { background: var(--tint-blue); color: var(--text); text-decoration: none; }
+.hd-pop a[aria-current] { color: var(--action); font-weight: 700; box-shadow: inset 3px 0 var(--action); }
+.hd-pop a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; box-shadow: none; }
+.lang-code { display: none; }
+.nav-menu { display: none; }
 
 /* main navigation: left-aligned, content-width folder tabs on a grey strip.
    The tab for the current section carries aria-current ("page" on the tab's
@@ -80,14 +102,37 @@ p { margin: 0 0 10px; }
 .nav-tabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; box-shadow: none; }
 .nav-tabs a[aria-current]:focus-visible { box-shadow: inset 0 2px var(--action); }
 @media (max-width: 800px) { .nav-tabs a { padding: 4px 9px; } .headmeta { display: none; } }
+/* 760px and narrower: the Menu replaces the tab strip, so no tab can scroll
+   out of sight and the header gains no row. The report button stays. */
+@media (max-width: 760px) {
+  .nav-tabs { display: none; }
+  /* The controls join the header row: language and Menu beside the
+     wordmark, the theme control and report button wrap to a second row. */
+  .header-row { justify-content: flex-end; column-gap: 8px; }
+  .wordmark { margin-right: auto; }
+  .head-actions { display: contents; }
+  .lang-menu { order: 1; }
+  .lang-menu .hd-pop { left: auto; right: 0; }
+  .nav-menu { display: block; order: 2; }
+  .theme-ctl { order: 3; }
+  .btn-report { order: 4; }
+}
 @media (max-width: 420px) {
-  .header-row { column-gap: 10px; }
+  .header-row { column-gap: 6px; }
   .wordmark { font-size: 15px; gap: 8px; }
   .wordmark .logo { width: 28px; height: 28px; }
-  .btn-report { padding: 7px 10px; }
+  .site-header .btn-report { padding: 7px 9px; font-size: 12px; }
   .head-actions { gap: 5px; }
-  .theme-toggle { padding: 7px 6px; font-size: 11px; }
+  .hd-ctl { padding: 7px 7px; font-size: 12px; gap: 4px; }
+  .theme-ctl { padding: 0 0 0 7px; }
+  .theme-ctl .hd-ico { display: none; }
+  .hd-drop > summary::after { display: none; }
+  .theme-select { padding-right: 16px; }
+  .theme-ctl::after { right: 6px; }
+  .lang-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lang-code { display: inline; }
 }
+@media (max-width: 360px) { .nav-menu .hd-ico { display: none; } }
 .demo-banner { background: var(--navy); border-top: 1px solid #2A3B52; color: #D6E8FF; font-size: 12px; line-height: 18px; padding: 6px 0; }
 .demo-banner strong { color: #A3FFDF; }
 main { overflow-wrap: break-word; }
@@ -215,6 +260,12 @@ textarea { resize: vertical; }
 .dash { padding-top: 22px; padding-bottom: 30px; }
 .dash-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
 .dash-intro .lead { font-size: 13px; margin: 5px 0; }
+/* hero entry point: the first report button with what filing does beside it */
+.hero-cta { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin: 12px 0 0; max-width: 820px; }
+.hero-btn { margin: 0; flex: none; }
+.hero-why { flex: 1 1 300px; min-width: 0; }
+.hero-why p { margin: 0 0 5px; }
+.hero-why p:first-child { font-size: 13px; line-height: 1.55; color: var(--text); }
 .dash-status { text-align: left; }
 .dash-status p { margin: 0; }
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #37604F; }
@@ -457,6 +508,16 @@ progress { width: min(320px, 100%); height: 10px; accent-color: var(--action); }
 @media (min-width: 1000px) { .dir-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); } .dir-filters .dir-search { grid-column: span 2; } }
 .dir-filters label { font-size: 12px; }
 .dir-filters select { font-size: 13px; min-height: 36px; padding: 5px 8px; }
+/* search and location lead; everything else is under More filters */
+.dir-filters.dir-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.dir-filters.dir-main .dir-search { grid-column: auto; }
+@media (max-width: 560px) { .dir-filters.dir-main { grid-template-columns: minmax(0, 1fr); } }
+.dir-more { margin: 0 0 10px; border-top: 1px solid var(--rule); }
+.dir-more > summary { cursor: pointer; font-weight: 600; color: var(--action); padding: 8px 0; min-height: 36px; }
+.dir-more[open] > summary { margin-bottom: 4px; }
+.dir-safety { margin: 0 0 10px; }
+.dir-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dir-empty-actions .btn { margin: 0; }
 .dir-count-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0 0 6px; }
 .dir-count-row .btn { margin: 0; min-height: 32px; padding: 6px 11px; }
 .dir-scroll { border: 1px solid var(--divider); background: var(--surface); }
@@ -514,7 +575,7 @@ legend { font-weight: 600; padding: 0 4px; }
 
 /* ---- dark theme (dual-theme kit) ----------------------------------------
    Set by /static/js/theme.js: the system preference until the visitor picks a
-   theme with the header toggle. Kit tokens: bg #0D131C, panel #151E29, ink
+   theme with the header theme control. Kit tokens: bg #0D131C, panel #151E29, ink
    #E2E9F2, muted #A4B3C6, line #303E50, blue #83B4FF, nav #101923. The tokens
    the kit has no value for (errors, success, map area, input outlines) are
    chosen for the same WCAG AA pairs as the light theme (test/theme.test.ts).
@@ -533,7 +594,7 @@ legend { font-weight: 600; padding: 0 4px; }
 /* focus: the gap between ring and control is the dark canvas, not white */
 :where([data-theme="dark"]) :focus-visible { box-shadow: 0 0 0 2px var(--canvas); }
 /* header and folder tabs */
-[data-theme="dark"] .theme-toggle:hover { background: #253549; }
+[data-theme="dark"] .hd-ctl:hover, [data-theme="dark"] .hd-drop[open] > summary { background: #253549; }
 [data-theme="dark"] .nav-tabs a:hover:not([aria-current]) { background: #253549; }
 [data-theme="dark"] .nav-tabs a[aria-current], [data-theme="dark"] .nav-tabs a[aria-current]:hover { color: #B5D3FF; }
 [data-theme="dark"] .demo-banner { border-top-color: #253549; }
@@ -579,6 +640,8 @@ legend { font-weight: 600; padding: 0 4px; }
   .geo-warning, .notice, .note-warn { border: 2px solid CanvasText; }
   .panel, .card, .kpis, .choice-item, .empty-box, #report-app > section[data-step], #delete-page { border: 1px solid CanvasText; }
   .tabs a[aria-current], .nav-tabs a[aria-current] { border: 2px solid Highlight; }
+  .hd-pop { border: 1px solid CanvasText; }
+  .hd-pop a[aria-current] { border-left: 3px solid Highlight; }
   .bar rect, .track rect { fill: CanvasText; }
   .track { border: 1px solid CanvasText; }
 }

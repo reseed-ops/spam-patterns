@@ -271,13 +271,15 @@ describe('logo, flow diagram, privacy line', () => {
     assert.ok(!existsSync(root + 'public/static/img/flow-diagram.svg'));
   });
 
-  it('Submit a report panel: report button, both input paths, scrubbing, deletion, purpose line (former hero copy kept)', async () => {
+  it('Submit a report panel: report button, both input paths, scrubbing, deletion (the purpose line moved up to the hero)', async () => {
     const { text } = await get(s.base, '/');
     const at = text.indexOf('id="submit-h"');
     const panel = text.slice(at, text.indexOf('</section>', at));
     assert.match(panel, /<a class="btn btn-primary btn-block" href="\/report">Report a spam text<span aria-hidden="true"> →<\/span><\/a>/);
     assert.match(panel, /Paste the text or use a screenshot\. Screenshots stay on your device, and names, numbers and links are scrubbed automatically before you approve\./);
-    assert.match(panel, /It does not block the sender or file a complaint with your carrier or regulators\./);
+    const hero = text.slice(text.indexOf('<div class="hero-cta">'), text.indexOf('id="submit-h"'));
+    assert.match(hero, /It does not block the sender or file a complaint with your carrier or regulators\./);
+    assert.equal(text.split('file a complaint with your carrier or regulators').length - 1, 1, 'said once, in the hero');
     assert.match(panel, /Nothing is stored before you approve it, and you can <a href="\/delete">delete a report later<\/a>\./);
     assert.match(panel, /<a href="\/privacy">How your report is protected<\/a>/);
     assert.match(text, /<h1>Spam reporting &amp; recurring scripts<\/h1>/);

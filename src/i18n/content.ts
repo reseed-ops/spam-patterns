@@ -49,6 +49,10 @@ export const DICT_CONTENT: Dict = {
     es: '<p class="status-mark">Prueba piloto en curso</p>\n<p class="empty">Todavía no se ha publicado ningún patrón.</p>',
     vi: '<p class="status-mark">Đang chạy thử nghiệm</p>\n<p class="empty">Chưa có mẫu nào được công bố.</p>',
   },
+  'File a spam text to help surface the first one.': {
+    es: 'Reporte un mensaje de spam para ayudar a que aparezca el primero.',
+    vi: 'Hãy gửi một tin nhắn rác để giúp tìm ra mẫu đầu tiên.',
+  },
   '{rules} · Skeleton grammar {grammar}. <a href="/methodology#clustering">How patterns are matched</a> · <a href="/methodology#review">How review works</a>. To contest a pattern privately, use the <a href="/privacy#contest">private flag form</a>.': {
     es: '{rules} · Gramática de esqueletos {grammar}. <a href="/methodology#clustering">Cómo se agrupan los patrones</a> · <a href="/methodology#review">Cómo funciona la revisión</a>. Para impugnar un patrón de forma privada, use el <a href="/privacy#contest">formulario de señalización privada</a>.',
     vi: '{rules} · Ngữ pháp khung {grammar}. <a href="/methodology#clustering">Cách so khớp các mẫu</a> · <a href="/methodology#review">Cách thức duyệt</a>. Để khiếu nại một mẫu một cách riêng tư, hãy dùng <a href="/privacy#contest">biểu mẫu gắn cờ riêng tư</a>.',
@@ -111,6 +115,11 @@ export const DICT_CONTENT: Dict = {
     es: 'Este sitio no ha publicado ningún dato. No hay canal de datos ni descarga, y no hay registros de ningún tipo a nivel de reporte. Cuando se apruebe una publicación, contendrá solo los conteos agregados que se describen abajo, y esta página mostrará su fecha y versión.',
     vi: 'Trang này chưa phát hành bất kỳ dữ liệu nào. Không có nguồn cấp dữ liệu, không có tệp tải xuống, và không có bất kỳ bản ghi nào ở cấp từng báo cáo. Khi một bản phát hành được phê duyệt, bản đó sẽ chỉ chứa các số liệu tổng hợp được mô tả bên dưới, và trang này sẽ hiển thị ngày phát hành và phiên bản.',
   },
+  'Until then, the dashboard shows live report counts by sender area code.': {
+    es: 'Mientras tanto, el panel muestra los conteos de reportes en vivo por código de área del remitente.',
+    vi: 'Trong lúc chờ, bảng tổng quan hiển thị số báo cáo theo thời gian thực theo mã vùng của người gửi.',
+  },
+  'View current report counts': { es: 'Ver los conteos actuales de reportes', vi: 'Xem số báo cáo hiện tại' },
   'What a release will contain': { es: 'Qué contendrá una publicación', vi: 'Một bản phát hành sẽ chứa gì' },
   'Separate marginal counts, never joined together:': {
     es: 'Conteos marginales por separado, nunca combinados entre sí:',

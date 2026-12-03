@@ -46,18 +46,18 @@ function fakeWindow(o: FakeOpts = {}) {
     getAttribute: (k: string) => (k in attrs ? attrs[k]! : null),
   };
   const meta = { content: THEME_COLOR, setAttribute(_k: string, v: string) { this.content = v; } };
-  const btnAttrs: Record<string, string> = { 'aria-pressed': 'false' };
-  const clicks: Array<() => void> = [];
-  const button = {
-    setAttribute: (k: string, v: string) => void (btnAttrs[k] = v),
-    addEventListener: (type: string, fn: () => void) => { if (type === 'click') clicks.push(fn); },
+  // The header theme control: <select id="themeSelect"> with system / light / dark.
+  const changes: Array<() => void> = [];
+  const select = {
+    value: 'system',
+    addEventListener: (type: string, fn: () => void) => { if (type === 'change') changes.push(fn); },
   };
   const docListeners: Array<() => void> = [];
   const document = {
     documentElement: html,
     readyState: o.readyState ?? 'loading',
     querySelector: (sel: string) => (sel === 'meta[name="theme-color"]' ? meta : null),
-    getElementById: (id: string) => (id === 'themeToggle' && document.readyState !== 'loading' ? button : null),
+    getElementById: (id: string) => (id === 'themeSelect' && document.readyState !== 'loading' ? select : null),
     addEventListener: (type: string, fn: () => void) => { if (type === 'DOMContentLoaded') docListeners.push(fn); },
   };
   const store = new Map<string, string>();
@@ -66,6 +66,7 @@ function fakeWindow(o: FakeOpts = {}) {
   const localStorage = {
     getItem: (k: string) => { if (mode === 'methods-throw') throw new Error('SecurityError'); return store.has(k) ? store.get(k)! : null; },
     setItem: (k: string, v: string) => { if (mode === 'methods-throw') throw new Error('QuotaExceededError'); store.set(k, v); },
+    removeItem: (k: string) => { if (mode === 'methods-throw') throw new Error('SecurityError'); store.delete(k); },
   };
   const mq: Listener[] = [];
   const media = { matches: !!o.systemDark, addEventListener: (_t: string, fn: Listener) => void mq.push(fn) };
@@ -78,11 +79,13 @@ function fakeWindow(o: FakeOpts = {}) {
     win,
     run() { vm.runInNewContext(SRC, win); },
     theme: () => html.getAttribute('data-theme'),
-    pressed: () => btnAttrs['aria-pressed'],
+    /** The setting the control shows: "system", "light" or "dark". */
+    shown: () => select.value,
     meta: () => meta.content,
     stored: () => store.get(KEY) ?? null,
+    hasKey: () => store.has(KEY),
     domReady() { document.readyState = 'interactive'; docListeners.forEach((f) => f()); },
-    click() { clicks.forEach((f) => f()); },
+    choose(v: 'system' | 'light' | 'dark') { select.value = v; changes.forEach((f) => f()); },
     system(dark: boolean) { media.matches = dark; mq.forEach((f) => f({ matches: dark })); },
   };
 }
@@ -97,42 +100,69 @@ function load(o: FakeOpts = {}) {
 }
 
 describe('theme.js: early initializer', () => {
-  it('with no saved choice, follows the system: dark when the system is dark', () => {
+  it('with no saved choice, follows the system: dark when the system is dark, and the control shows System', () => {
     const b = load({ systemDark: true });
     assert.equal(b.atHead, 'dark', 'set before first paint (while the document is still loading)');
     assert.equal(b.theme(), 'dark');
-    assert.equal(b.pressed(), 'true');
+    assert.equal(b.shown(), 'system');
     assert.equal(b.meta(), THEME_COLOR_DARK);
   });
   it('with no saved choice, follows the system: light when the system is light', () => {
     const b = load({ systemDark: false });
     assert.equal(b.atHead, 'light');
-    assert.equal(b.pressed(), 'false');
+    assert.equal(b.shown(), 'system');
     assert.equal(b.meta(), THEME_COLOR);
   });
   it('without matchMedia, defaults to light', () => {
     assert.equal(load({ noMatchMedia: true }).theme(), 'light');
   });
-  it('the toggle switches theme and stores the choice; the choice survives a reload', () => {
+  it('choosing Light or Dark applies and stores it; the choice survives a reload and the control shows it', () => {
     const b = load({ systemDark: false });
-    b.click();
+    b.choose('dark');
     assert.equal(b.theme(), 'dark');
-    assert.equal(b.pressed(), 'true');
     assert.equal(b.meta(), THEME_COLOR_DARK);
     assert.equal(b.stored(), 'dark');
-    b.click();
+    b.choose('light');
     assert.equal(b.theme(), 'light');
     assert.equal(b.stored(), 'light');
     // reload with the stored value
     const r = load({ systemDark: false, saved: 'dark' });
     assert.equal(r.atHead, 'dark');
+    assert.equal(r.shown(), 'dark');
   });
-  it('an explicit saved choice wins over the system, both ways', () => {
-    assert.equal(load({ systemDark: true, saved: 'light' }).theme(), 'light');
-    assert.equal(load({ systemDark: false, saved: 'dark' }).theme(), 'dark');
+  it('existing saved light/dark choices keep working and are shown as selected', () => {
+    const light = load({ systemDark: true, saved: 'light' });
+    assert.equal(light.theme(), 'light');
+    assert.equal(light.shown(), 'light');
+    const dark = load({ systemDark: false, saved: 'dark' });
+    assert.equal(dark.theme(), 'dark');
+    assert.equal(dark.shown(), 'dark');
   });
-  it('ignores a stored value that is not light or dark', () => {
-    assert.equal(load({ systemDark: true, saved: 'purple' }).theme(), 'dark');
+  it('choosing System clears the saved choice and follows the system again, including later changes', () => {
+    for (const saved of ['light', 'dark'] as const) {
+      const b = load({ systemDark: true, saved });
+      b.choose('system');
+      assert.equal(b.hasKey(), false, `${saved}: the stored choice is removed`);
+      assert.equal(b.theme(), 'dark', `${saved}: follows the (dark) system at once`);
+      assert.equal(b.meta(), THEME_COLOR_DARK);
+      b.system(false);
+      assert.equal(b.theme(), 'light', `${saved}: follows a live system change`);
+      // A reload with nothing stored keeps following the system and shows System.
+      const r = load({ systemDark: false });
+      assert.equal(r.theme(), 'light');
+      assert.equal(r.shown(), 'system');
+    }
+  });
+  it('ignores a stored value that is not light or dark (follows the system, shows System)', () => {
+    const b = load({ systemDark: true, saved: 'purple' });
+    assert.equal(b.theme(), 'dark');
+    assert.equal(b.shown(), 'system');
+  });
+  it('ignores a value the control does not offer', () => {
+    const b = load({ systemDark: false, saved: 'dark' });
+    b.choose('sepia' as 'dark');
+    assert.equal(b.theme(), 'dark');
+    assert.equal(b.stored(), 'dark');
   });
   it('follows live system changes while there is no explicit choice', () => {
     const b = load({ systemDark: false });
@@ -142,28 +172,31 @@ describe('theme.js: early initializer', () => {
     b.system(false);
     assert.equal(b.theme(), 'light');
   });
-  it('stops following the system once the visitor has chosen (saved or clicked)', () => {
+  it('stops following the system once the visitor has chosen Light or Dark (saved or chosen)', () => {
     const saved = load({ systemDark: true, saved: 'light' });
     saved.system(false);
     saved.system(true);
     assert.equal(saved.theme(), 'light');
-    const clicked = load({ systemDark: false });
-    clicked.click(); // dark
-    clicked.system(false);
-    assert.equal(clicked.theme(), 'dark');
+    const chosen = load({ systemDark: false });
+    chosen.choose('dark');
+    chosen.system(false);
+    assert.equal(chosen.theme(), 'dark');
   });
   for (const storage of ['getter-throws', 'methods-throw', 'absent'] as const) {
-    it(`localStorage unavailable (${storage}): follows the system, no errors, toggle still works for the page`, () => {
+    it(`localStorage unavailable (${storage}): follows the system, no errors, the control still works for the page`, () => {
       const dark = load({ systemDark: true, storage });
       assert.equal(dark.theme(), 'dark');
       const light = load({ systemDark: false, storage });
       assert.equal(light.theme(), 'light');
-      assert.doesNotThrow(() => light.click());
+      assert.doesNotThrow(() => light.choose('dark'));
       assert.equal(light.theme(), 'dark');
       assert.equal(light.stored(), null);
       // after an in-page choice, system changes no longer override it
       light.system(false);
       assert.equal(light.theme(), 'dark');
+      // System works for the page too
+      assert.doesNotThrow(() => light.choose('system'));
+      assert.equal(light.theme(), 'light');
     });
   }
   it('stores only the light/dark preference under spam-patterns-theme, and makes no requests', () => {
@@ -180,6 +213,11 @@ describe('theme.js: early initializer', () => {
     assert.equal(decide('light', true), 'light');
     assert.equal(decide('dark', false), 'dark');
     assert.equal(decide('x', true), 'dark');
+    const setting = (b.win.STMTheme as { setting: (s: string | null) => string }).setting;
+    assert.equal(setting(null), 'system');
+    assert.equal(setting('light'), 'light');
+    assert.equal(setting('dark'), 'dark');
+    assert.equal(setting('x'), 'system');
   });
 });
 
@@ -187,9 +225,9 @@ describe('theme.js: early initializer', () => {
 
 const PAGES = ['/', '/?view=chart', '/?view=map', '/patterns', '/data', '/privacy', '/opt-out', '/report', '/methodology', '/junk-mail', '/scams', '/project', '/delete', '/offline'];
 const LABELS = {
-  en: { aria: 'Dark mode', dark: 'Dark', light: 'Light', report: 'Report a spam text' },
-  es: { aria: 'Modo oscuro', dark: 'Oscuro', light: 'Claro', report: 'Reportar un mensaje de spam' },
-  vi: { aria: 'Chế độ tối', dark: 'Tối', light: 'Sáng', report: 'Báo cáo tin nhắn rác' },
+  en: { name: 'Color theme', system: 'System', dark: 'Dark', light: 'Light', report: 'Report a spam text' },
+  es: { name: 'Tema de color', system: 'Sistema', dark: 'Oscuro', light: 'Claro', report: 'Reportar un mensaje de spam' },
+  vi: { name: 'Màu giao diện', system: 'Theo máy', dark: 'Tối', light: 'Sáng', report: 'Báo cáo tin nhắn rác' },
 } as const;
 
 describe('theme toggle and initializer on every page', () => {
@@ -198,7 +236,7 @@ describe('theme toggle and initializer on every page', () => {
   after(() => s.close());
 
   for (const lang of ['en', 'es', 'vi'] as const) {
-    it(`${lang}: theme.js loads early in <head> (not deferred), the toggle is translated and sits beside the report button`, async () => {
+    it(`${lang}: theme.js loads early in <head> (not deferred), the System / Light / Dark control is translated and sits beside the report button`, async () => {
       const L = LABELS[lang];
       for (const p of PAGES) {
         const url = p + (p.includes('?') ? '&' : '?') + `lang=${lang}`;
@@ -209,10 +247,11 @@ describe('theme toggle and initializer on every page', () => {
         assert.ok(head.indexOf('/static/js/theme.js') < head.indexOf('/static/js/lang.js'), url);
         assert.doesNotMatch(text, /<script(?![^>]*\ssrc=)[^>]*>/i, `${url}: no inline <script>`);
         assert.doesNotMatch(text, /\son[a-z]+="/i, `${url}: no inline handlers`);
-        const toggle = `<button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false" aria-label="${L.aria}"><span class="theme-to-dark">☾ ${L.dark}</span><span class="theme-to-light">☀ ${L.light}</span></button>`;
-        assert.ok(text.includes(toggle), `${url}: translated toggle`);
-        assert.match(text, new RegExp(`<div class="head-actions">\\s*${toggle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*<a class="btn btn-primary btn-report" href="/report[^"]*">${L.report}</a>\\s*</div>`), `${url}: in .head-actions with the CTA`);
-        assert.equal(text.match(/id="themeToggle"/g)?.length, 1, `${url}: one toggle`);
+        const control = `<label class="theme-ctl hd-ctl"><span class="visually-hidden">${L.name}</span><span class="hd-ico" aria-hidden="true">◐</span><select id="themeSelect" class="theme-select"><option value="system" selected>${L.system}</option><option value="light">${L.light}</option><option value="dark">${L.dark}</option></select></label>`;
+        assert.ok(text.includes(control), `${url}: translated System / Light / Dark control, System selected before the script runs`);
+        assert.match(text, new RegExp(`<div class="head-actions">\\s*<details class="hd-drop lang-menu">[\\s\\S]*?</details>\\s*${control.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*<a class="btn btn-primary btn-report" href="/report[^"]*">${L.report}</a>\\s*</div>`), `${url}: in .head-actions with the CTA`);
+        assert.equal(text.match(/id="themeSelect"/g)?.length, 1, `${url}: one control`);
+        assert.ok(!text.includes('themeToggle'), `${url}: the old two-state toggle is gone`);
       }
     });
   }
@@ -297,10 +336,10 @@ describe('dark theme tokens (dual-theme kit)', () => {
       for (const part of sel.split(',')) assert.match(part, /data-theme="dark"/, `unscoped dark rule: ${part.trim()}`);
     }
   });
-  it('the toggle is hidden until theme.js sets data-theme, and shows the label for the other theme', () => {
-    assert.match(CSS, /\.theme-toggle \{ display: none;/);
-    assert.match(CSS, /:root\[data-theme\] \.theme-toggle \{ display: inline-flex; \}/);
-    assert.match(CSS, /:root\[data-theme="dark"\] \.theme-to-dark, :root:not\(\[data-theme="dark"\]\) \.theme-to-light \{ display: none; \}/);
+  it('the theme control is hidden until theme.js sets data-theme', () => {
+    assert.match(CSS, /\.theme-ctl \{ display: none;/);
+    assert.match(CSS, /:root\[data-theme\] \.theme-ctl \{ display: inline-flex; \}/);
+    assert.ok(!/theme-toggle|theme-to-(dark|light)/.test(CSS), 'the old toggle rules are gone');
   });
   it('no -webkit-overflow-scrolling or flow-scroll in app.css', () => {
     assert.ok(!CSS.includes('flow-scroll'));

@@ -144,18 +144,59 @@ describe('/opt-out page', () => {
     assert.ok(!/independent resource/i.test(text), 'independence claim held back until the owner confirms commercial relationships');
   });
 
-  it('sections in the spec order, with jump links to each', async () => {
+  it('sections in the UX-review order (directory first, then progress, then guidance), with jump links to each in page order', async () => {
     const { text } = await get(s.base, '/opt-out');
-    const order = ['safety', 'quick-start', 'drop', 'progress', 'directory', 'builder', 'ai', 'start', 'ai-history', 'ask-deleted', 'exposed', 'keep-off', 'glossary', 'methodology', 'further'];
+    const order = ['directory', 'progress', 'safety', 'quick-start', 'drop', 'builder', 'ai', 'start', 'ai-history', 'ask-deleted', 'exposed', 'keep-off', 'glossary', 'methodology', 'further'];
     let at = 0;
     for (const id of order) {
       const i = text.indexOf(`<h2 id="${id}">`);
       assert.ok(i > at, `${id} after the previous section`);
       at = i;
     }
+    const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'));
+    assert.ok(main.indexOf('<h2 ') === main.indexOf('<h2 id="directory">'), 'the directory is the first section');
     const jump = /<nav class="jump" aria-label="On this page"><ul>([\s\S]*?)<\/ul><\/nav>/.exec(text)![1]!;
-    for (const id of ['safety', 'quick-start', 'drop', 'progress', 'directory', 'builder', 'ai', 'start', 'keep-off', 'glossary', 'methodology']) assert.ok(jump.includes(`href="#${id}"`), id);
+    const jumpIds = [...jump.matchAll(/href="#([\w-]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(jumpIds, ['directory', 'progress', 'safety', 'quick-start', 'drop', 'builder', 'ai', 'start', 'keep-off', 'glossary', 'methodology']);
+    for (const id of jumpIds) assert.ok(text.includes(`<h2 id="${id}">`), `jump target #${id} exists`);
     assert.ok(text.includes('<div class="tools-grid" id="tools">'), 'generators share one grid');
+  });
+
+  it('search first: organization or brand search and location lead; the other filters and the sort are under More filters; official links come before guidance and progress', async () => {
+    const { text } = await get(s.base, '/opt-out');
+    const at = (s2: string) => {
+      const i = text.indexOf(s2);
+      assert.ok(i > 0, s2);
+      return i;
+    };
+    assert.match(text, /<label for="dir-q">Organization or brand<\/label>/);
+    const more = text.slice(at('<details class="dir-more" id="dir-more">'), text.indexOf('</details>', at('<details class="dir-more" id="dir-more">')));
+    for (const id of ['dir-cat', 'dir-type', 'dir-status', 'dir-cost', 'dir-prog', 'dir-sort']) assert.ok(more.includes(`id="${id}"`), `${id} under More filters`);
+    for (const id of ['dir-q', 'dir-jur']) assert.ok(!more.includes(`id="${id}"`), `${id} is not hidden`);
+    assert.ok(at('id="dir-q"') < at('id="dir-jur"') && at('id="dir-jur"') < at('id="dir-more"'), 'search, then location, then More filters');
+    // Official links (the directory rows) before the guidance and the progress tracker.
+    assert.ok(at('id="dir-body"') < at('<h2 id="progress">'), 'results before progress');
+    assert.ok(at('<h2 id="progress">') < at('<h2 id="safety">'), 'progress before guidance');
+    assert.ok(at('id="dir-body"') < at('<h2 id="quick-start">'));
+    // Safety guidance stays beside the links, and points at the full section.
+    const tools = text.slice(at('id="dir-tools"'), at('id="dir-body"'));
+    assert.match(tools, /Every link goes to the organization’s own page/);
+    assert.match(tools, /cannot guarantee that unwanted messages will stop/);
+    assert.match(tools, /<a href="#safety">What to do first<\/a>/);
+    // The progress section now points up at the directory.
+    assert.match(text, /Set a status on any row of the directory above\./);
+  });
+
+  it('no-results state offers "Clear filters and keep search" beside the full reset, in every language', async () => {
+    const want = { en: 'Clear filters and keep search', es: 'Quitar filtros y mantener la búsqueda', vi: 'Bỏ bộ lọc, giữ từ khóa tìm kiếm' };
+    for (const [lang, label] of Object.entries(want)) {
+      const { text } = await get(s.base, `/opt-out${lang === 'en' ? '' : `?lang=${lang}`}`);
+      const empty = text.slice(text.indexOf('<div id="dir-empty"'), text.indexOf('</div>', text.indexOf('<div id="dir-empty"')));
+      assert.ok(empty.includes(`<button class="btn btn-primary" type="button" id="dir-empty-keep">${label}</button>`), lang);
+      assert.ok(empty.includes('id="dir-empty-reset"'), `${lang}: full reset kept`);
+      const msgs = JSON.parse(/<div id="optout-msgs" hidden data-msgs="([^"]*)"/.exec(text)![1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+      assert.ok(msgs['More filters ({n} in use)'].includes('{n}'), `${lang}: in-use label`);
+    }
   });
 
   it('immediate response: no STOP to unknown senders, 7726, and the verified FTC, FCC and IdentityTheft.gov links', async () => {
@@ -264,7 +305,11 @@ describe('/opt-out page', () => {
     assert.ok((SITEMAP_PATHS as readonly string[]).includes('/opt-out'));
     assert.ok(SITEMAP_XML.includes('<loc>https://spampatterns.com/opt-out</loc>'));
     const { text } = await get(s.base, '/opt-out');
-    assert.equal(text.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 1);
+    // Selected once in the tab strip and once in the narrow-screen Menu (the same destinations).
+    const tabs = text.slice(text.indexOf('<nav class="nav-tabs"'), text.indexOf('</nav>', text.indexOf('<nav class="nav-tabs"')));
+    const menu = text.slice(text.indexOf('<details class="hd-drop nav-menu">'), text.indexOf('</details>', text.indexOf('<details class="hd-drop nav-menu">')));
+    for (const nav of [tabs, menu]) assert.equal(nav.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 1);
+    assert.equal(text.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 2);
     const before = JSON.parse((await get(s.base, '/stats')).text) as { pages: Record<string, number> };
     await get(s.base, '/opt-out');
     const after = JSON.parse((await get(s.base, '/stats')).text) as { pages: Record<string, number> };
