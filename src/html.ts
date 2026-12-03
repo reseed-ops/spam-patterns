@@ -11,8 +11,14 @@ export function esc(v: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Browser UI color: the midnight-navy header (--navy), so the browser chrome continues it. */
+/**
+ * Browser UI color: the midnight-navy header (--navy), so the browser chrome
+ * continues it. /static/js/theme.js switches the meta tag to THEME_COLOR_DARK
+ * in the dark theme; the manifest keeps the light value (one value per app).
+ */
 export const THEME_COLOR = '#152334';
+/** The dark theme's header (--navy in :root[data-theme="dark"]). */
+export const THEME_COLOR_DARK = '#101923';
 /** Page background for the installed app's splash screen (--canvas). */
 export const BACKGROUND_COLOR = '#F4F6F8';
 
@@ -149,6 +155,17 @@ export const FLAG_SVG: Record<Lang, string> = {
   vi: `<svg viewBox="0 0 30 20" width="30" height="20" focusable="false"><rect width="30" height="20" fill="#DA251D"/><polygon fill="#FFCD00" points="15,4 16.35,8.14 20.71,8.15 17.19,10.71 18.53,14.85 15,12.3 11.47,14.85 12.81,10.71 9.29,8.15 13.65,8.14"/></svg>`,
 };
 
+/**
+ * Light / dark switch for the header. Both labels are rendered in the page
+ * language; app.css shows the one for the theme the button switches to, so
+ * the label is right before any script runs. /static/js/theme.js sets
+ * data-theme and aria-pressed and handles clicks. Hidden until theme.js has
+ * set data-theme (without scripts the site stays light).
+ */
+export function themeToggle(): string {
+  return `<button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false" aria-label="${esc(t('Dark mode'))}"><span class="theme-to-dark">☾ ${esc(t('Dark'))}</span><span class="theme-to-light">☀ ${esc(t('Light'))}</span></button>`;
+}
+
 /** This page's URL (request path and query, lang replaced). */
 function pageUrl(lang: Lang | null, path: string): string {
   const req = currentRequest();
@@ -195,6 +212,7 @@ export function layout(o: LayoutOptions): string {
 ${hreflangLinks(o.path)}
 <meta name="theme-color" content="${THEME_COLOR}">
 <link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/theme.js"></script>
 <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/static/icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
@@ -209,7 +227,10 @@ ${scripts}
   <div class="header-bar"><div class="wrap header-row">
     <a class="wordmark" href="/">${LOGO_IMG(36)}Spam Patterns</a>
     <p class="headmeta"><span>${esc(t('Public research / pilot'))}</span> <abbr title="${esc(LANG_NAME[lang])}">${lang.toUpperCase()}</abbr></p>
-    <a class="btn btn-primary btn-report" href="/report">${esc(t('Report a spam text'))}</a>
+    <div class="head-actions">
+      ${themeToggle()}
+      <a class="btn btn-primary btn-report" href="/report">${esc(t('Report a spam text'))}</a>
+    </div>
   </div></div>
   <nav class="nav-tabs" aria-label="${esc(t('Main'))}"><div class="wrap nav-row">${nav}</div></nav>
 </header>

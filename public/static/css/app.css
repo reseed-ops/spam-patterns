@@ -1,5 +1,7 @@
 /* Spam Patterns — compact research-dashboard theme (approved folder-tab
-   redesign, Dec 2026). Single light theme, forced-colors supported.
+   redesign, Dec 2026). Light theme below; the dark theme (dual-theme kit) is
+   the :root[data-theme="dark"] section near the end, set by /static/js/theme.js.
+   forced-colors supported.
    Visual system: midnight-navy header, folder-tab navigation strip, cool grey
    canvas, white bordered panels with 2px corners, 13px system type with
    monospaced labels and figures. Every text pair is checked for WCAG 2.2 AA
@@ -55,6 +57,13 @@ p { margin: 0 0 10px; }
 .headmeta { display: flex; gap: 20px; align-items: center; margin: 0; color: var(--navy-meta); font: 11px/1.5 var(--mono); letter-spacing: .03em; text-transform: uppercase; }
 .headmeta abbr { text-decoration: none; border: 0; cursor: help; }
 .site-header :focus-visible { box-shadow: 0 0 0 2px var(--navy); outline-color: #fff; }
+/* theme toggle (dual-theme kit): next to the report button. Hidden until
+   theme.js has set data-theme; the label names the theme it switches to. */
+.head-actions { display: flex; align-items: center; gap: 8px; }
+.theme-toggle { display: none; align-items: center; min-height: 36px; font: 400 13px/18px var(--font); color: #D5E2F4; background: transparent; border: 1px solid #62758E; border-radius: var(--radius); padding: 8px 10px; cursor: pointer; white-space: nowrap; }
+:root[data-theme] .theme-toggle { display: inline-flex; }
+.theme-toggle:hover { background: #263B53; }
+:root[data-theme="dark"] .theme-to-dark, :root:not([data-theme="dark"]) .theme-to-light { display: none; }
 
 /* main navigation: left-aligned, content-width folder tabs on a grey strip.
    The tab for the current section carries aria-current ("page" on the tab's
@@ -74,6 +83,8 @@ p { margin: 0 0 10px; }
   .wordmark { font-size: 15px; gap: 8px; }
   .wordmark .logo { width: 28px; height: 28px; }
   .btn-report { padding: 7px 10px; }
+  .head-actions { gap: 5px; }
+  .theme-toggle { padding: 7px 6px; font-size: 11px; }
 }
 .demo-banner { background: var(--navy); border-top: 1px solid #2A3B52; color: #D6E8FF; font-size: 12px; line-height: 18px; padding: 6px 0; }
 .demo-banner strong { color: #A3FFDF; }
@@ -412,6 +423,62 @@ a.tile.bin3:hover, a.tile.bin4:hover { color: var(--bin-text-dark); }
 .prose li { margin: 3px 0; }
 .prose > .notice:first-child { margin-top: 0; }
 .prose pre, .prose code { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* ---- dark theme (dual-theme kit) ----------------------------------------
+   Set by /static/js/theme.js: the system preference until the visitor picks a
+   theme with the header toggle. Kit tokens: bg #0D131C, panel #151E29, ink
+   #E2E9F2, muted #A4B3C6, line #303E50, blue #83B4FF, nav #101923. The tokens
+   the kit has no value for (errors, success, map area, input outlines) are
+   chosen for the same WCAG AA pairs as the light theme (test/theme.test.ts).
+   The map bins keep their light-theme colors, so the legend reads the same in
+   both themes. Light-theme rules above are untouched. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0D131C; --surface: #151E29; --text: #E2E9F2; --text-2: #A4B3C6;
+  --divider: #303E50; --rule: #303E50; --outline: #7088A6; --action: #83B4FF; --action-hover: #A9CDFF;
+  --focus: #A9CDFF; --err: #FF9B9B; --err-bg: #3A1A1D; --ok: #8BD3AE; --ok-bg: #12291F;
+  --warn: #E5C891; --warn-bg: #30291D; --map-bg: #111A25;
+  --strip: #111A25; --tab-bg: #192431; --tab-active: #203B60; --tab-border: #45658F; --seg-active: #20344E;
+  --tint: #111A25; --tint-blue: #172A40; --panel-head: #192431; --teal-text: #6FD6CC;
+  --navy: #101923;
+}
+/* focus: the gap between ring and control is the dark canvas, not white */
+:where([data-theme="dark"]) :focus-visible { box-shadow: 0 0 0 2px var(--canvas); }
+/* header and folder tabs */
+[data-theme="dark"] .theme-toggle:hover { background: #253549; }
+[data-theme="dark"] .nav-tabs a:hover:not([aria-current]) { background: #253549; }
+[data-theme="dark"] .nav-tabs a[aria-current], [data-theme="dark"] .nav-tabs a[aria-current]:hover { color: #B5D3FF; }
+[data-theme="dark"] .demo-banner { border-top-color: #253549; }
+/* buttons: filled buttons keep a dark fill so white text stays AA */
+[data-theme="dark"] .btn-primary { background: #2458B5; border-color: #477AC9; color: #fff; }
+[data-theme="dark"] .btn-primary:hover { background: #194795; border-color: #477AC9; color: #fff; }
+[data-theme="dark"] .btn-danger { background: #B02A2A; border-color: #B02A2A; color: #fff; }
+[data-theme="dark"] .btn-secondary:hover { background: #253549; }
+/* segmented view switch (Table / Distribution / Map) */
+[data-theme="dark"] .tabs a[aria-current] { color: #A9CDFF; border-color: #405A7C; }
+/* panels, tags, empty states, samples, step numbers */
+[data-theme="dark"] .tag, [data-theme="dark"] .badge { background: #1D2B3A; border-color: #374B62; color: #B6C6DA; }
+[data-theme="dark"] .empty-box { background: #111A25; border-color: #40536A; }
+[data-theme="dark"] .sample, [data-theme="dark"] .scrubbed.panel { border-left-color: #6386B4; }
+[data-theme="dark"] .flow-num, [data-theme="dark"] .icon-box { background: #20344E; border-color: #405A7C; color: #A9CDFF; }
+[data-theme="dark"] .icon-box.teal { color: var(--teal-text); }
+[data-theme="dark"] .status-mark { background: #241F38; border-color: #4A3F73; color: #C9B8FF; }
+[data-theme="dark"] .status, [data-theme="dark"] .checks li::before { color: #8BD3AE; }
+[data-theme="dark"] .dot { background: #69B993; }
+/* notices */
+[data-theme="dark"] .note-warn { background: #30291D; color: #E5C891; border-left-color: #B98B46; }
+[data-theme="dark"] .notice-info { border-color: #405A7C; border-left-color: var(--action); }
+/* tables, bars and distribution tracks */
+[data-theme="dark"] .data-table tr.selected td { background: #1D3150; }
+[data-theme="dark"] .track { background: #263345; }
+[data-theme="dark"] .track rect, [data-theme="dark"] .bar rect { fill: #779FDB; }
+/* map: tiles keep the light bins, so the selected-tile ring stays dark-on-light */
+[data-theme="dark"] .tile { --text: #172333; }
+[data-theme="dark"] .state-row.selected { box-shadow: inset 0 0 0 3px var(--text), inset 0 0 0 5px var(--surface); }
+[data-theme="dark"] .state-row.selected:focus-visible { box-shadow: 0 0 0 2px var(--canvas), inset 0 0 0 3px var(--text), inset 0 0 0 5px var(--surface); }
+/* the illustrations draw their own light card; dim it a little against the dark page */
+[data-theme="dark"] .process-graphic, [data-theme="dark"] .empty-box img { filter: brightness(.9); }
+[data-theme="dark"] .site-footer .lang-switch svg { box-shadow: 0 0 0 1px rgba(226, 233, 242, .35); }
 
 @media (forced-colors: active) {
   .btn { border: 2px solid ButtonText; }

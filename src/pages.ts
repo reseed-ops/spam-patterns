@@ -917,6 +917,10 @@ export const LANGUAGE_PREF_TEXT =
 export const FINDINGS_LIST_TEXT =
   'The findings list on the <a href="/opt-out#tracker">people-search opt-out page</a> is kept only in your browser’s local storage on this device. It holds only your own notes about listings you found. Nothing in it is sent to the server, and there is no account.';
 
+/** The light/dark theme disclosure on the privacy page (id="theme-pref"); see /static/js/theme.js. */
+export const THEME_PREF_TEXT =
+  'If you switch between the light and dark theme with the button at the top of the page, your browser remembers the choice in its local storage on this device (one setting, “spam-patterns-theme”). Until you choose, the site follows your device’s setting. The choice is never sent to the server.';
+
 export function privacyPage(ctx: PageCtx, flagResult?: { ok: boolean; message: string }): string {
   const c = ctx.cfg;
   const dedupOn = connectionDedupEnabled(c);
@@ -965,6 +969,7 @@ ${t('<tr><td>Deletion receipt</td><td>Only a scrambled version</td><td>No</td></
 <p id="offline-files">${t('The site’s service worker stores copies of the app’s own files (styles, scripts, icons, the report page and the on-device text-recognition files) on your device only, so repeat visits load faster. It stores no report data. You can remove it by clearing this site’s data in your browser settings.')}</p>
 <p id="language-pref">${t(LANGUAGE_PREF_TEXT)}</p>
 <p id="findings-list">${t(FINDINGS_LIST_TEXT)}</p>
+<p id="theme-pref">${t(THEME_PREF_TEXT)}</p>
 <p>${t('This table describes what this app keeps. The hosting provider runs its own network and HTTP logging, separately from the app. The official instance is hosted on Railway, whose HTTP logs record the IP address each request came from (<a href="https://docs.railway.com/observability/logs">Railway’s log documentation</a>). How long Railway keeps them is set by Railway, not by this site: see <a href="https://railway.com/legal/privacy">Railway’s privacy policy</a>.')}</p>
 
 <h2 id="hash">${t('The keyed hash, honestly')}</h2>

@@ -146,7 +146,8 @@ describe('redesign: mark, icons and theme color', () => {
 
   it('the service worker cache revision is bumped for the new CSS and icons', () => {
     const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-    assert.match(sw, /var CACHE_REV = 13;/);
+    // 13 for the redesign; later releases may bump it further (14: dark theme).
+    assert.ok(Number(/var CACHE_REV = (\d+);/.exec(sw)![1]) >= 13);
   });
 });
 

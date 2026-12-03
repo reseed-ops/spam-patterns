@@ -17,6 +17,10 @@ export const DICT_CORE: Dict = {
   Privacy: { es: 'Privacidad', vi: 'Quyền riêng tư' },
   'Public research / pilot': { es: 'Investigación pública / piloto', vi: 'Nghiên cứu công khai / thí điểm' },
   'Report a spam text': { es: 'Reportar un mensaje de spam', vi: 'Báo cáo tin nhắn rác' },
+  // theme toggle: the label names the theme it switches to; aria-label + aria-pressed
+  'Dark mode': { es: 'Modo oscuro', vi: 'Chế độ tối' },
+  Dark: { es: 'Oscuro', vi: 'Tối' },
+  Light: { es: 'Claro', vi: 'Sáng' },
   '<strong>Demo instance.</strong> This site is not collecting public reports yet. Data shown here is synthetic or test data and may be reset at any time.': {
     es: '<strong>Instancia de demostración.</strong> Este sitio todavía no recibe reportes del público. Los datos que se muestran son ficticios o de prueba y pueden borrarse en cualquier momento.',
     vi: '<strong>Bản chạy thử.</strong> Trang này chưa nhận báo cáo từ công chúng. Dữ liệu hiển thị ở đây là dữ liệu giả lập hoặc dữ liệu thử nghiệm và có thể bị xóa bất cứ lúc nào.',
