@@ -50,11 +50,11 @@ import { WindowLimiter, netId, resolveClient } from './ratelimit.ts';
 
 export const CSP = [
   "default-src 'none'",
-  "script-src 'self' 'wasm-unsafe-eval'",
+  "script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com 'sha256-1ja+GEjHODPSi0OlGLuS0O5T1qCxrWjJGMNypltIYGQ='",
   "style-src 'self'",
   "img-src 'self'",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com",
   "worker-src 'self'",
   "manifest-src 'self'",
   "form-action 'self'",

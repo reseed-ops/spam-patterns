@@ -178,6 +178,13 @@ ${hreflangLinks(o.path)}
 <script src="/static/js/lang.js"></script>
 <script src="/static/js/pwa.js" defer></script>
 ${scripts}
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-Y349HX1TB2"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-Y349HX1TB2');
+</script>
 </head>
 <body>
 <a class="skip" href="#main">${esc(t('Skip to content'))}</a>
