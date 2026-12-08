@@ -67,7 +67,7 @@ describe('i18n: privacy, project, offline variants', () => {
     assert.match(LANGUAGE_PREF_TEXT, /local storage/);
     assert.match(LANGUAGE_PREF_TEXT, /stm-lang/);
     assert.match(LANGUAGE_PREF_TEXT, /never sent to the server/);
-    assert.ok(html.includes('There are no accounts, cookies, analytics, tracking pixels, or third-party scripts.'));
+    assert.ok(html.includes('There are no accounts, no advertising, and no tracking pixels. The only analytics is Google Analytics, which counts visits and page views in aggregate and sets a first-party cookie to tell repeat visits apart.'));
     for (const lang of ['es', 'vi'] as const) {
       const tr = withLang(lang, '/privacy', null, () => privacyPage(plain));
       assert.ok(tr.includes(`<p id="language-pref">${DICT[LANGUAGE_PREF_TEXT]![lang]}</p>`), lang);

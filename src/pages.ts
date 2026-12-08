@@ -890,7 +890,7 @@ ${
   }
 ${t('<tr><td>Deletion receipt</td><td>Only a scrambled version</td><td>No</td></tr>')}
 </tbody></table>
-<p>${t('There are no accounts, cookies, analytics, tracking pixels, or third-party scripts.')}</p>
+<p>${t('There are no accounts, no advertising, and no tracking pixels. The only analytics is Google Analytics, which counts visits and page views in aggregate and sets a first-party cookie to tell repeat visits apart.')}</p>
 <p id="visit-count">${t('The server keeps one running total of views for each page (which page, nothing about you) and the number of counted reports on file, published at <a href="/stats">/stats</a>. It stores no IP address, browser details, query string, visit time or identifier, and no script on the page is involved.')}</p>
 <p id="offline-files">${t('The site’s service worker stores copies of the app’s own files (styles, scripts, icons, the report page and the on-device text-recognition files) on your device only, so repeat visits load faster. It stores no report data. You can remove it by clearing this site’s data in your browser settings.')}</p>
 <p id="language-pref">${t(LANGUAGE_PREF_TEXT)}</p>

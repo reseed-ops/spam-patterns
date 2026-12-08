@@ -287,7 +287,7 @@ describe('app, configured exactly as production, behind a simulated Railway edge
     assert.match(p, /several networks or a VPN/);
     assert.match(p, /sharing a mobile carrier’s connection may occasionally have a genuine report not counted/);
     assert.match(p, /docs\.railway\.com\/observability\/logs/);
-    assert.match(p, /There are no accounts, cookies, analytics, tracking pixels, or third-party scripts\./);
+    assert.match(p, /There are no accounts, no advertising, and no tracking pixels\. The only analytics is Google Analytics, which counts visits and page views in aggregate and sets a first-party cookie to tell repeat visits apart\./);
     const m = (await get(s.base, '/methodology')).text;
     assert.match(m, /or the same sender hash, template and connection within 7 days, while the server has been running/);
   });

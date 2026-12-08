@@ -94,9 +94,9 @@ export const DICT_PRIVACY: Dict = {
     es: '<tr><td>Código de recibo para eliminar</td><td>Solo una versión cifrada</td><td>No</td></tr>',
     vi: '<tr><td>Mã biên nhận để xóa</td><td>Chỉ một phiên bản đã mã hóa</td><td>Không</td></tr>',
   },
-  'There are no accounts, cookies, analytics, tracking pixels, or third-party scripts.': {
-    es: 'No hay cuentas, cookies, analítica, píxeles de seguimiento ni scripts de terceros.',
-    vi: 'Không có tài khoản, cookie, công cụ phân tích, điểm ảnh theo dõi hay mã của bên thứ ba.',
+  'There are no accounts, no advertising, and no tracking pixels. The only analytics is Google Analytics, which counts visits and page views in aggregate and sets a first-party cookie to tell repeat visits apart.': {
+    es: 'No hay cuentas, publicidad ni píxeles de seguimiento. La única analítica es Google Analytics, que cuenta las visitas y las páginas vistas en conjunto y establece una cookie de origen para distinguir las visitas repetidas.',
+    vi: 'Không có tài khoản, quảng cáo hay điểm ảnh theo dõi. Công cụ phân tích duy nhất là Google Analytics, đếm lượt truy cập và lượt xem trang một cách tổng hợp và đặt một cookie bên thứ nhất để phân biệt các lượt truy cập lặp lại.',
   },
   'The server keeps one running total of views for each page (which page, nothing about you) and the number of counted reports on file, published at <a href="/stats">/stats</a>. It stores no IP address, browser details, query string, visit time or identifier, and no script on the page is involved.': {
     es: 'El servidor lleva un total acumulado de visitas por página (qué página, nada sobre usted) y el número de reportes contados que hay guardados, publicados en <a href="/stats">/stats</a>. No almacena ninguna dirección IP, datos del navegador, cadena de consulta, hora de la visita ni identificador, y ningún script de la página interviene.',
