@@ -83,7 +83,8 @@ export function rangeDays(range: RangeKey, now = new Date()): { from: string; to
 
 export interface OverviewParams {
   range: RangeKey;
-  view: 'map' | 'table';
+  /** table (default), chart (distribution by state) or map. */
+  view: 'map' | 'table' | 'chart';
   state: string | null;
   ac: string | null;
   sort: 'count' | 'code';
@@ -102,12 +103,18 @@ export function illustrativeScriptText(): string {
   });
 }
 
+/** A dashboard panel head: index number, heading, optional tag (kit .panelhead). */
+function cardHead(index: string, id: string, title: string, tag = ''): string {
+  return `<div class="card-head"><h2 id="${id}"><span class="card-index" aria-hidden="true">${index}</span>${title}</h2>${tag ? `<span class="tag">${tag}</span>` : ''}</div>`;
+}
+
 export function recurringScriptsSection(patterns: Pattern[]): string {
-  const head = `<p class="eyebrow">${t('Reviewed before publication')}</p>
-<h2 id="scripts-h">${t('Recurring scripts')}</h2>
+  const head = `${cardHead('01', 'scripts-h', t('Recurring scripts'), esc(t('{count} published', { count: patterns.length })))}
+<div class="card-body">
+<p class="eyebrow">${t('Reviewed before publication')}</p>
 <p class="meta">${t('Texts whose wording or script repeats across reports, such as lead-generation pitches. A shared script can be used by many unrelated senders and does not establish a common sender.')}</p>`;
   if (patterns.length) {
-    return `<section class="scripts" aria-labelledby="scripts-h">
+    return `<section class="scripts card" aria-labelledby="scripts-h">
 ${head}
 <ul class="script-list">${patterns
       .map(
@@ -116,21 +123,22 @@ ${head}
       )
       .join('')}</ul>
 <p>${t('<a href="/patterns">All published patterns</a> · <a href="/methodology#review">How review works</a>')}</p>
+</div>
 </section>`;
   }
   // Empty pilot: invite a contribution instead of a click into an empty index.
-  return `<section class="scripts" aria-labelledby="scripts-h">
+  return `<section class="scripts card" aria-labelledby="scripts-h">
 ${head}
-<div class="empty-box"><img src="/static/img/pattern-illustration.svg" alt="" width="560" height="240"><div>
-<p class="status-mark">${t('Pilot in progress')}</p>
+<div class="empty-box">
 <p class="empty-cta">${t('<strong>No patterns published yet.</strong> File a spam text to help surface the first one.')}</p>
-<p><a class="btn btn-primary" href="/report">${t('Report a spam text')}</a></p>
-</div></div>
+<p><a href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
+</div>
 <figure class="example-script">
 <figcaption>${t('<span class="example-label">Illustrative example</span> What a published script looks like after scrubbing. This is made up, not a real report.')}</figcaption>
-<p class="scrubbed panel">${esc(illustrativeScriptText())}</p>
+<p class="scrubbed sample">${esc(illustrativeScriptText())}</p>
 </figure>
-<p class="meta">${esc(reviewTriggerText())} ${t('A report is <strong>eligible</strong> if it has not been deleted and is not a repeat of the same text from the same sender within a short window. Every counted report appears in the area-code counts below as soon as it is filed, before any pattern is published. <a href="/methodology#review">How review works</a>.')}</p>
+<p class="footnote">${esc(reviewTriggerText())} ${t('A report is <strong>eligible</strong> if it has not been deleted and is not a repeat of the same text from the same sender within a short window. Every counted report appears in the area-code counts below as soon as it is filed, before any pattern is published. <a href="/methodology#review">How review works</a>.')}</p>
+</div>
 </section>`;
 }
 
@@ -143,16 +151,41 @@ export const FLOW_STEPS: Array<[string, string]> = [
   ['Patterns emerge', 'Matching scripts are reviewed, then published.'],
 ];
 
+/** The five steps as the dashboard's "Processing pipeline" panel. */
 export function howItWorksSection(): string {
-  return `<section class="how" aria-labelledby="how-h">
-<p class="eyebrow">${t('Simple by design')}</p>
-<h2 id="how-h">${t('How it works')}</h2>
+  return `<section class="how card" aria-labelledby="how-h">
+${cardHead('04', 'how-h', t('Processing pipeline'))}
+<div class="card-body">
+<p class="eyebrow">${t('How it works')}</p>
 <ol class="flow-steps" id="flow-steps">${FLOW_STEPS.map(
-    ([h, d], i) => `<li class="flow-step"><span class="flow-num" aria-hidden="true">${i + 1}</span><strong class="flow-title">${esc(t(h))}</strong> <span class="flow-text">${esc(t(d))}</span></li>`,
+    ([h, d], i) => `<li class="flow-step"><span class="flow-num" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><strong class="flow-title">${esc(t(h))}</strong> <span class="flow-text">${esc(t(d))}</span></li>`,
   ).join('')}</ol>
-<p class="how-cta"><a class="btn btn-primary" href="/report">${t('Report a spam text')}</a></p>
-<p class="meta">${t('Each step is described in full in the <a href="/methodology">methodology</a> (scrubbing, matching and review) and on the <a href="/privacy">privacy page</a> (what is stored).')}</p>
+<p class="footnote">${t('Each step is described in full in the <a href="/methodology">methodology</a> (scrubbing, matching and review) and on the <a href="/privacy">privacy page</a> (what is stored).')}</p>
+</div>
 </section>`;
+}
+
+/** What filing does, said beside the first report button (the home hero). */
+export const HERO_WHY_TEXT =
+  'File a spam text to add to this public research dashboard. Counted reports update the area-code totals, and three eligible matching reports trigger maintainer review.';
+/** What filing does not do (carriers and regulators), directly under HERO_WHY_TEXT. */
+export const NOT_A_COMPLAINT_TEXT =
+  'Filing adds to a public record of recurring spam scripts. It does not block the sender or file a complaint with your carrier or regulators.';
+
+/**
+ * The home hero's entry point: the first report button, what filing
+ * accomplishes, what it does not do, and the essential privacy facts. The
+ * longer processing explanation stays lower on the page.
+ */
+function heroCta(): string {
+  return `<div class="hero-cta">
+<p class="hero-btn"><a class="btn btn-primary" href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
+<div class="hero-why">
+<p id="hero-why">${t(HERO_WHY_TEXT)}</p>
+<p class="meta" id="hero-not-complaint">${t(NOT_A_COMPLAINT_TEXT)}</p>
+<p class="meta" id="hero-privacy">${t('Screenshots stay on your device. Nothing is saved until you choose <strong>File this report</strong>, and you get a private receipt code to delete the report later. <a href="/privacy">How your report is protected</a>')}</p>
+</div>
+</div>`;
 }
 
 export function overviewPage(ctx: PageCtx, p: OverviewParams, counts: AreaCount[], earliestDay: string | null, patterns: Pattern[] = []): string {
@@ -230,7 +263,13 @@ ${clear}
 
   const empty = `<p class="empty">${t('No reports were filed in this date range.')}</p>`;
 
-  const table = `<div class="panel view-table" id="table-view" tabindex="-1">
+  // Bars are SVG sized by attributes: the CSP (style-src 'self') rules out
+  // inline style="width:…". The number beside each bar is the real value.
+  const max = counts.reduce((a, c) => Math.max(a, c.count), 0);
+  const bar = (n: number) =>
+    `<svg class="bar" width="52" height="7" viewBox="0 0 52 7" aria-hidden="true" focusable="false"><rect width="${Math.max(2, Math.round((n / (max || 1)) * 52))}" height="7"/></svg>`;
+
+  const table = `<div class="view view-table" id="table-view" tabindex="-1">
 <h3 class="visually-hidden">${t('Table')}</h3>
 ${
   counts.length === 0
@@ -246,7 +285,7 @@ ${
         .map((c) => {
           const info = lookupAreaCode(c.areaCode);
           const isSel = p.ac === c.areaCode;
-          return `<tr${isSel ? ' class="selected" aria-current="true"' : ''}><td><a href="${esc(sel({ ac: c.areaCode, state: null }))}">${esc(c.areaCode)}</a><span class="stack-region">${esc(info?.region ?? unknown())}</span></td><td class="col-region">${esc(info?.region ?? unknown())}</td><td class="num">${c.count}</td></tr>`;
+          return `<tr${isSel ? ' class="selected" aria-current="true"' : ''}><td><a href="${esc(sel({ ac: c.areaCode, state: null }))}">${esc(c.areaCode)}</a><span class="stack-region">${esc(info?.region ?? unknown())}</span></td><td class="col-region">${esc(info?.region ?? unknown())}</td><td class="num">${bar(c.count)}${c.count}</td></tr>`;
         })
         .join('')}</tbody>
 </table>`
@@ -278,73 +317,123 @@ ${renderStateList(counts, mapOpts)}
 </div>
 ${renderLegend()}`;
 
-  const map = `<div class="panel view-map" id="map-view">
+  const map = `<div class="view view-map" id="map-view">
 <h3 id="map-h">${t('Reports by state')}</h3>
 ${toTable}
 ${graphic}
 ${unmappedNote}
 </div>`;
 
+  // Distribution: reports per state or DC (the same grouping as the map), largest first.
+  const byState = [...states.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const stateMax = byState[0]?.count ?? 0;
+  const chart = `<div class="view view-chart" id="chart-view">
+<h3 id="chart-h">${t('Reports by state')}</h3>
+${
+  counts.length === 0
+    ? empty
+    : !byState.length
+      ? `<p class="empty">${t('No reports in this range are assigned to a state or DC.')}</p>`
+      : `<ul class="dist">${byState
+          .map(
+            (g) =>
+              `<li class="dist-row${p.state === g.state ? ' selected' : ''}"><a href="${esc(sel({ state: g.state, ac: null }))}"${p.state === g.state ? ' aria-current="true"' : ''}>${esc(g.name)}</a><svg class="track" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="${Math.max(1, Math.round((g.count / stateMax) * 100))}" height="12"/></svg><span class="num">${g.count}</span></li>`,
+          )
+          .join('')}</ul>`
+}
+${unmappedNote}
+</div>`;
+
+  const viewLink = (v: OverviewParams['view'], label: string) =>
+    `<a href="${esc(q({ view: v }))}"${p.view === v ? ' aria-current="page"' : ''}>${t(label)}</a>`;
   const tabs = `<nav class="tabs" aria-label="${esc(t('Choose a view'))}">
-<a href="${esc(q({ view: 'table' }))}"${p.view === 'table' ? ' aria-current="page"' : ''}>${t('Table')}</a>
-<a href="${esc(q({ view: 'map' }))}"${p.view === 'map' ? ' aria-current="page"' : ''}>${t('Map')}</a>
+${viewLink('table', 'Table')}
+${viewLink('chart', 'Distribution')}
+${viewLink('map', 'Map')}
 </nav>`;
 
   // Live figures for the selected range (never a hardcoded snapshot).
   const places = summary?.places ?? 0;
-  const metrics = `<div class="metrics" role="group" aria-label="${t('Pilot figures, {range}', { range: esc(rangeLabel) })}">
-<div class="metric"><strong class="num">${total}</strong><small>${t(total === 1 ? 'Report filed' : 'Reports filed')}</small></div>
-<div class="metric"><strong class="num">${places}</strong><small>${t(places === 1 ? 'State or DC with reports' : 'States and DC with reports')}</small></div>
-<div class="metric"><strong class="num">${patterns.length}</strong><small>${t(patterns.length === 1 ? 'Pattern published' : 'Patterns published')}</small></div>
-</div>
-<p class="metrics-note meta">${esc(rangeLabel)} · ${t('counted live from filed reports · patterns appear only after review')}</p>`;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const kpi = (label: string, n: number, sub: string) =>
+    `<div class="kpi"><p class="eyebrow">${label}</p><p class="kpi-num num"><span aria-hidden="true">${pad(n)}</span><span class="visually-hidden">${n}</span></p><p class="kpi-sub">${sub}</p></div>`;
+  const metrics = `<section class="kpis" aria-label="${t('Pilot figures, {range}', { range: esc(rangeLabel) })}">
+${kpi(t('Reports filed'), total, t('Voluntary submissions'))}
+${kpi(t('Regions represented'), places, t(places === 1 ? 'State or DC with reports' : 'States and DC with reports'))}
+${kpi(t('Published patterns'), patterns.length, t('Reviewed before publication'))}
+</section>`;
+  const rangeName = t(RANGES.find((r) => r[0] === p.range)![1]);
 
   const body = `
-<section class="hero">
-<div class="wrap hero-grid">
-<div class="hero-copy">
-<p class="tagline">${t('A pilot tracking recurring spam texts.')}</p>
-<h1>${t('Report a spam text to expose shared scripts, anonymously')}</h1>
-<p class="lead">${t('Paste the text or use a screenshot. Screenshots stay on your device, and names, numbers and links are scrubbed automatically before you approve. Nothing is stored before you approve it, and you can <a href="/delete">delete a report later</a>.')}</p>
-<p class="hero-purpose">${t('Filing adds to a public record of recurring spam scripts. It does not block the sender or file a complaint with your carrier or regulators.')}</p>
-<p class="hero-actions"><a class="btn btn-primary" href="/report">${t('Report a spam text')}</a> <a href="/privacy">${t('How your report is protected')}</a></p>
-<ul class="hero-trust"><li>${t('No account')}</li><li>${t('Review before filing')}</li><li>${t('Screenshots read on your device')}</li><li>${t('Delete a report later')}</li></ul>
+<div class="wrap dash">
+<div class="dash-intro">
+<div>
+<p class="eyebrow">${t('Research dashboard / Overview')}</p>
+<h1>${esc(t('Spam reporting & recurring scripts'))}</h1>
+<p class="lead">${t('Report spam texts anonymously and see shared script patterns, with privacy built in.')}</p>
+${heroCta()}
 </div>
-<div class="hero-art"><img src="/static/img/hero-illustration.svg" alt="" width="685" height="580"></div>
+<div class="dash-status">
+<p class="status"><span class="dot" aria-hidden="true"></span> ${t('Pilot in progress')}</p>
+<p class="mono range-mono">${esc(rangeName)} · ${esc(rangeLabel)}</p>
 </div>
-</section>
-<div class="band band-tint band-how"><div class="wrap">
-${howItWorksSection()}
-</div></div>
-<div class="wrap metrics-wrap">
+</div>
 ${metrics}
-</div>
-<div class="band band-tint"><div class="wrap">
+<div class="dash-grid">
+<div class="dash-stack">
 ${recurringScriptsSection(patterns)}
-</div></div>
-<div class="band"><div class="wrap">
-<section class="geo" aria-labelledby="geo-h">
-<p class="eyebrow">${t('Claimed origin only')}</p>
-<h2 id="geo-h">${t('Reported sender area codes')}</h2>
+<section class="geo card" aria-labelledby="geo-h">
+${cardHead('02', 'geo-h', t('Reported sender area codes'), esc(t('Claimed origin')))}
+<div class="card-body">
 ${claimedOriginWarning()}
+</div>
+<div class="toolbar">
 <form class="filters" method="get" action="/">
 <label for="range">${t('Date range')}</label>
 <select id="range" name="range">${RANGES.map(([k, l]) => `<option value="${k}"${p.range === k ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select>
 ${p.view !== 'table' ? `<input type="hidden" name="view" value="${esc(p.view)}">` : ''}
 <button class="btn btn-secondary" type="submit">${t('Apply')}</button>
+<span class="mono">${esc(rangeLabel)}</span>
 </form>
-<p class="count-block" aria-live="polite">${t(total === 1 ? '{count} report filed · {range}' : '{count} reports filed · {range}', { count: `<span class="num big">${total}</span>`, range: esc(rangeLabel) })}</p>
 ${tabs}
+</div>
 ${detail}
 <div class="views-wrap">
 <div class="views views-${p.view}">
-${p.view === 'map' ? map : table}
+${p.view === 'map' ? map : p.view === 'chart' ? chart : table}
 </div>
 </div>
-<p class="meta">${t('Counts are voluntary reports and do not measure how much spam is sent. <a href="/methodology">How counts work</a>.')}</p>
+<div class="card-foot">
+<p class="count-block" aria-live="polite">${t(total === 1 ? '{count} report filed · {range}' : '{count} reports filed · {range}', { count: `<span class="num big">${total}</span>`, range: esc(rangeLabel) })}</p>
+<p class="footnote">${t('Counts are voluntary reports and do not measure how much spam is sent. <a href="/methodology">How counts work</a>.')}</p>
+</div>
 </section>
-</div></div>
-<div class="band band-tint"><div class="wrap">
+</div>
+<aside class="dash-stack">
+<section class="card report-card" aria-labelledby="submit-h">
+${cardHead('03', 'submit-h', t('Submit a report'), esc(t('No account')))}
+<div class="card-body">
+<p>${t('Paste the text or use a screenshot. Screenshots stay on your device, and names, numbers and links are scrubbed automatically before you approve. Nothing is stored before you approve it, and you can <a href="/delete">delete a report later</a>.')}</p>
+<ul class="checks"><li>${t('Screenshots read on your device')}</li><li>${t('Details scrubbed')}</li><li>${t('Review before filing')}</li><li>${t('Delete a report later')}</li></ul>
+<p><a class="btn btn-primary btn-block" href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
+<p class="footnote"><a href="/privacy">${t('How your report is protected')}</a></p>
+</div>
+</section>
+${howItWorksSection()}
+<section class="card" aria-labelledby="integrity-h">
+${cardHead('05', 'integrity-h', esc(t('Data integrity & privacy')))}
+<div class="card-body">
+<p class="note-warn">${t('A published script is not an allegation against any person or business.')}</p>
+<ul class="links">
+<li><a href="/privacy">${esc(t('Privacy & threat model'))}</a></li>
+<li><a href="/methodology">${t('Methodology')}</a></li>
+<li><a href="/delete">${t('Delete a report')}</a></li>
+<li><a href="/data">${t('Data')}</a></li>
+</ul>
+</div>
+</section>
+</aside>
+</div>
 <section class="sources" aria-labelledby="sources-h">
 <h2 id="sources-h">${t('Sources')}</h2>
 <ul class="meta">
@@ -359,7 +448,7 @@ ${p.view === 'map' ? map : table}
 <li>${t('Patterns are published only after maintainer review: <a href="/patterns">published patterns</a> · <a href="/methodology#review">how review works</a>.')}</li>
 </ul>
 </section>
-</div></div>`;
+</div>`;
   return layout({
     title: t('Spam text reports and recurring scripts'),
     path: '/',
@@ -374,6 +463,17 @@ ${p.view === 'map' ? map : table}
 
 // In-service area codes for the browser's sender-number fallback (public NANPA facts).
 const REPORT_NPAS = allAreaCodes().map((a) => a.code).sort().join(' ');
+
+/**
+ * Beside the button that asks for the review screen: what leaves the device
+ * at that moment (report.js requestPreview() POSTs the text and number to
+ * /api/preview) and when the report is actually saved. Copy only.
+ */
+export const PREVIEW_NOTE_TEXT =
+  'Your screenshot stays on this device. To prepare the preview, we send the message text and sender number for scrubbing. The report is saved when you choose <strong>File this report</strong>.';
+/** The receipt, on the screens where the visitor asks for the preview and files. */
+export const RECEIPT_NOTE_TEXT =
+  'Filing gives you a private receipt code. Keep it to yourself: you can use it to delete the report later.';
 
 export function reportPage(ctx: PageCtx): string {
   const c = ctx.cfg;
@@ -444,7 +544,11 @@ ${paused}
 <input id="f-city" name="city" type="text" autocomplete="off" aria-describedby="h-city e-city">
 <p class="field-error" id="e-city" hidden></p>
 </div>
-<button class="btn btn-primary" type="submit">${esc(t('Review report'))}</button>
+<div class="notice notice-info preview-note" id="preview-note">
+<p>${t(PREVIEW_NOTE_TEXT)}</p>
+<p>${t(RECEIPT_NOTE_TEXT)}</p>
+</div>
+<button class="btn btn-primary" type="submit" aria-describedby="preview-note">${esc(t('Review report'))}</button>
 <button class="btn btn-link" type="button" data-go="start">${esc(t('Back'))}</button>
 </form>
 </section>
@@ -474,7 +578,8 @@ ${paused}
 <p class="meta">${esc(t('Message text, the prefix, the city and the keyed hash are never shown publicly or exported.'))}</p>
 <p class="terms">${esc(t('By filing, you dedicate your scrubbed report to the public domain (CC0) to the extent you hold rights in it. Deleting removes it from this site and future data releases; copies already downloaded cannot be recalled.'))}</p>
 <div class="notice notice-error" id="file-error" role="alert" tabindex="-1" hidden></div>
-<button class="btn btn-primary" type="button" id="file-btn">${esc(t('File this report'))}</button>
+<p class="meta" id="file-receipt-note">${t(RECEIPT_NOTE_TEXT)}</p>
+<button class="btn btn-primary" type="button" id="file-btn" aria-describedby="file-receipt-note">${esc(t('File this report'))}</button>
 <button class="btn btn-secondary" type="button" data-go="details">${esc(t('Edit details'))}</button>
 </section>
 
@@ -564,6 +669,14 @@ export type DeleteView =
   | { kind: 'confirm'; code: string }
   | { kind: 'result'; status: 'deleted' | 'already_deleted' | 'not_found'; message: string };
 
+/**
+ * What happens without the receipt, the same on /delete and the privacy page
+ * (#lost-receipt): no lookup is possible (docs/threat-model.md, "Lost
+ * receipt"); support can act only on published patterns, through a flag.
+ */
+export const LOST_CODE_TEXT =
+  'Lost your code? Support cannot find or delete a report without it, because nothing else links a report to you. What support can do: if a published pattern harms you, flag it with the <a href="/privacy#contest">private flag form</a> or email <a href="mailto:{email}">{email}</a>. The pattern is taken out of public view while it is reviewed, and stays out if the flag is upheld.';
+
 /** v.error and v.message arrive already translated (src/app.ts). */
 export function deletePage(ctx: PageCtx, v: DeleteView): string {
   let inner = '';
@@ -580,7 +693,7 @@ ${storedReceiptsSection(ctx)}
 <button class="btn btn-primary" type="submit">${esc(t('Continue'))}</button>
 </form>
 <p class="meta">${t('Deleting removes the report from counts and patterns on this site and from all future data releases. Copies that other people already downloaded cannot be recalled. <a href="/privacy#deletion">Deletion details</a>')}</p>
-<p class="meta">${t('Lost your code? We cannot look a report up without it. If a published page harms you, use the <a href="/privacy#contest">private flag form</a> instead.')}</p>`;
+<p class="meta" id="lost-code">${t(LOST_CODE_TEXT, { email: esc(ctx.cfg.abuseContact) })}</p>`;
   } else if (v.kind === 'confirm') {
     inner = `<h1>${esc(t('Delete this report?'))}</h1>
 <p>${esc(t('This permanently removes the report linked to the code you entered. It cannot be undone.'))}</p>
@@ -621,7 +734,7 @@ function storedReceiptsSection(ctx: PageCtx): string {
 <ul class="stored-receipts-list"></ul>
 <div class="stored-receipts-forget">
 <button class="btn btn-secondary" type="button" id="forget-receipts">${esc(t('Remove these codes from this device'))}</button>
-<p class="meta">${t('This does <strong>not</strong> delete any report. It only erases the saved codes from this browser. Afterwards, deleting one of these reports needs its receipt code, or an email to <a href="mailto:{email}">{email}</a>.', { email: esc(ctx.cfg.abuseContact) })}</p>
+<p class="meta">${t('This does <strong>not</strong> delete any report. It only erases the saved codes from this browser. Afterwards, deleting one of these reports needs its receipt code, so keep a copy first if you may want to delete one later.')}</p>
 </div>
 </section>
 <p class="notice notice-info" id="forget-status" role="status" tabindex="-1" hidden></p>`;
@@ -667,17 +780,26 @@ export function patternsPage(ctx: PageCtx, patterns: Pattern[]): string {
   };
   const rules = esc(rulesVersionsText());
   const grammar = esc(SKELETON_GRAMMAR_VERSION);
+  // Empty pilot: the status comes first, under the introduction, with the
+  // fictional example and a way to contribute (the home page's empty state).
+  const empty =
+    patterns.length === 0
+      ? `<div class="empty-box" id="patterns-empty"><img src="/static/img/pattern-illustration.svg" alt="" width="560" height="240"><div>
+${t('<p class="status-mark">Pilot in progress</p>\n<p class="empty">No pattern has been published yet.</p>')}
+<p>${t('File a spam text to help surface the first one.')}</p>
+<p><a class="btn btn-primary" href="/report">${t('Report a spam text')}<span aria-hidden="true"> →</span></a></p>
+</div></div>
+<figure class="example-script">
+<figcaption>${t('<span class="example-label">Illustrative example</span> What a published script looks like after scrubbing. This is made up, not a real report.')}</figcaption>
+<p class="scrubbed sample">${esc(illustrativeScriptText())}</p>
+</figure>`
+      : '';
   const body = `<div class="prose">
+${empty}
 <p>${esc(reviewTriggerText())} ${t('A published pattern goes back to review if its matching templates change, and leaves this page if deletions take it below {n} reports.', { n: PATTERN_THRESHOLD })}</p>
 ${correctionLine(ctx.cfg)}
 ${tierExplain()}
-${
-  patterns.length === 0
-    ? `<div class="empty-box"><img src="/static/img/pattern-illustration.svg" alt="" width="560" height="240"><div>
-${t('<p class="status-mark">Pilot in progress</p>\n<p class="empty">No pattern has been published yet.</p>')}
-</div></div>`
-    : `<ul class="pattern-list">${patterns.map(patternCard).join('')}</ul>`
-}
+${patterns.length ? `<ul class="pattern-list">${patterns.map(patternCard).join('')}</ul>` : ''}
 <p class="meta">${t('{rules} · Skeleton grammar {grammar}. <a href="/methodology#clustering">How patterns are matched</a> · <a href="/methodology#review">How review works</a>. To contest a pattern privately, use the <a href="/privacy#contest">private flag form</a>.', { rules, grammar })}</p>
 <section class="sources" aria-labelledby="sources-h">
 ${t('<h2 id="sources-h">Sources</h2>\n<ul class="meta">\n<li>Published patterns: <span class="num">{count}</span>, from reports filed on this site. Each has at least {n} eligible matching reports and was published after maintainer review.</li>\n<li>Matching rules: {rules} · Skeleton grammar {grammar}. <a href="/methodology#versions">Rules versions</a>.</li>\n<li>Method: <a href="/methodology#clustering">How patterns are matched</a> · <a href="/methodology#review">How review works</a>.</li>\n</ul>', {
@@ -755,6 +877,7 @@ export function dataPage(ctx: PageCtx): string {
 <section class="notice notice-info" aria-labelledby="scope-h">
 <h2 id="scope-h">${t('No data release yet')}</h2>
 <p>${t('This site has not released any data. There is no feed and no download, and there are no report-level records of any kind. When a release is approved, it will contain only the aggregate counts described below, and this page will show its date and version.')}</p>
+<p>${t('Until then, the dashboard shows live report counts by sender area code.')} <a href="/">${t('View current report counts')}<span aria-hidden="true"> →</span></a></p>
 </section>
 <h2>${t('What a release will contain')}</h2>
 <p>${t('Separate marginal counts, never joined together:')}</p>
@@ -843,9 +966,29 @@ export function connectionDedupEnabled(c: PageCtx['cfg']): boolean {
   return c.trustedProxies.length > 0;
 }
 
+/**
+ * The aggregate view counter on the privacy page (id="visit-count"): both
+ * dimensions src/app.ts counts (page_views by path, lang_views by interface
+ * language), as separate totals.
+ */
+export const VISIT_COUNT_TEXT =
+  'The server keeps aggregate running totals of page views, counted two ways: by page (which page was viewed) and by interface language (English, Spanish or Vietnamese, from the ?lang= in the page address). These are two separate totals, never joined to each other or to anything about you. It also keeps the number of counted reports on file. All of these are published at <a href="/stats">/stats</a>. It stores no IP address, browser details, query string, visit time or identifier, and no script on the page is involved.';
+
 /** The language-preference disclosure on the privacy page (id="language-pref"). */
 export const LANGUAGE_PREF_TEXT =
-  'If you choose a language with the flags at the top of the page, your browser remembers it in its local storage on this device (one setting, “stm-lang”), so the site opens in that language next time. It is never sent to the server, except as the ?lang= in the page address.';
+  'If you choose a language with the language menu at the top of the page or the flags at the bottom, your browser remembers it in its local storage on this device (one setting, “stm-lang”), so the site opens in that language next time. It is never sent to the server, except as the ?lang= in the page address.';
+
+/** The opt-out findings list disclosure on the privacy page (id="findings-list"). */
+export const FINDINGS_LIST_TEXT =
+  'The findings list on the <a href="/opt-out#tracker">people-search opt-out page</a> is kept only in your browser’s local storage on this device. It holds only your own notes about listings you found. Nothing in it is sent to the server, and there is no account.';
+
+/** The opt-out progress and drafts disclosure on the privacy page (id="optout-progress"); see /static/js/directory.js and optout.js. */
+export const OPTOUT_PROGRESS_TEXT =
+  'Your <a href="/opt-out#progress">opt-out progress</a> is kept only in your browser’s local storage on this device (one setting, “stm.optout.progress.v1”). It holds only directory entry IDs, the status you chose and the date you set it, never your name, contact details or listing URLs. It is not encrypted, and nothing in it is sent to the server. Email drafts and AI prompts on that page are built in the page’s memory and are never stored or sent.';
+
+/** The light/dark theme disclosure on the privacy page (id="theme-pref"); see /static/js/theme.js. */
+export const THEME_PREF_TEXT =
+  'If you choose Light or Dark with the theme control at the top of the page, your browser remembers the choice in its local storage on this device (one setting, “spam-patterns-theme”). Choosing System removes that setting, and the site follows your device’s setting again, as it does until you choose. The choice is never sent to the server.';
 
 export function privacyPage(ctx: PageCtx, flagResult?: { ok: boolean; message: string }): string {
   const c = ctx.cfg;
@@ -891,10 +1034,13 @@ ${
 ${t('<tr><td>Deletion receipt</td><td>Only a scrambled version</td><td>No</td></tr>')}
 </tbody></table>
 <p>${t('There are no accounts, no advertising, and no tracking pixels. The only analytics is Google Analytics, which counts visits and page views in aggregate and sets a first-party cookie to tell repeat visits apart.')}</p>
-<p id="visit-count">${t('The server keeps one running total of views for each page (which page, nothing about you) and the number of counted reports on file, published at <a href="/stats">/stats</a>. It stores no IP address, browser details, query string, visit time or identifier, and no script on the page is involved.')}</p>
+<p id="visit-count">${t(VISIT_COUNT_TEXT)} ${t('These totals are kept by this app. They are separate from the hosting provider’s own request logs, which do record IP addresses: see <a href="#hosting-logs">hosting logs</a> below.')}</p>
 <p id="offline-files">${t('The site’s service worker stores copies of the app’s own files (styles, scripts, icons, the report page and the on-device text-recognition files) on your device only, so repeat visits load faster. It stores no report data. You can remove it by clearing this site’s data in your browser settings.')}</p>
 <p id="language-pref">${t(LANGUAGE_PREF_TEXT)}</p>
-<p>${t('This table describes what this app keeps. The hosting provider runs its own network and HTTP logging, separately from the app. The official instance is hosted on Railway, whose HTTP logs record the IP address each request came from (<a href="https://docs.railway.com/observability/logs">Railway’s log documentation</a>). How long Railway keeps them is set by Railway, not by this site: see <a href="https://railway.com/legal/privacy">Railway’s privacy policy</a>.')}</p>
+<p id="findings-list">${t(FINDINGS_LIST_TEXT)}</p>
+<p id="optout-progress">${t(OPTOUT_PROGRESS_TEXT)}</p>
+<p id="theme-pref">${t(THEME_PREF_TEXT)}</p>
+<p id="hosting-logs">${t('This table describes what this app keeps. The hosting provider runs its own network and HTTP logging, separately from the app. The official instance is hosted on Railway, whose HTTP logs record the IP address each request came from (<a href="https://docs.railway.com/observability/logs">Railway’s log documentation</a>). How long Railway keeps them is set by Railway, not by this site: see <a href="https://railway.com/legal/privacy">Railway’s privacy policy</a>.')}</p>
 
 <h2 id="hash">${t('The keyed hash, honestly')}</h2>
 <p>${
@@ -926,7 +1072,14 @@ ${
 
 <h2 id="deletion">${t('Deletion')}</h2>
 <p>${t(
-    'Your receipt code is the only way to delete a report. We store only a scrambled version of it, so we cannot recover it. Deleting removes the report at once from counts and patterns, and from every future data release. A pattern that falls below {n} reports disappears. Copies already downloaded cannot be recalled. Backups are kept for at most 7 days, and a restore re-applies the deletion list so a deleted report does not come back.',
+    'Your receipt code is how you delete a report yourself: enter it on the <a href="/delete">delete page</a> at any time. We store only a scrambled version of it, so we cannot recover it, and nothing else links a report to you, so support cannot find or delete a report without its code.',
+  )}</p>
+<p id="lost-receipt">${t(
+    'If you lose the code, here is exactly what support can do. Support can take a published pattern out of public view: flag it with the <a href="#contest">private flag form</a> or email <a href="mailto:{email}">{email}</a>, and it is hidden while it is reviewed and stays hidden if the flag is upheld. Support can also answer questions about how deletion works. Support cannot remove a single report from the counts without its code.',
+    { email: esc(c.abuseContact) },
+  )}</p>
+<p>${t(
+    'Deleting removes the report at once from counts and patterns, and from every future data release. A pattern that falls below {n} reports disappears. Copies already downloaded cannot be recalled. Backups are kept for at most 7 days, and a restore re-applies the deletion list so a deleted report does not come back.',
     { n: PATTERN_THRESHOLD },
   )}</p>
 <p id="device-codes">${t('Deletion codes are kept only in your browser’s local storage on your own device (at most 5, for up to 90 days). The server never receives or stores these saved copies, except at the moment you use one to delete a report. To erase them, use <strong>Remove these codes from this device</strong> on the <a href="/delete">delete page</a>, or clear this site’s data in your browser.')}</p>
@@ -1199,684 +1352,9 @@ export function junkMailPage(ctx: PageCtx): string {
   });
 }
 
-// ---------------- People-search opt-out (static page + in-browser email builder) ----------------
+// ---------------- Opt-out center: see src/optout-page.ts ----------------
 
-/** Date the opt-out routes below were checked against each site and the CA data broker registry. */
-export const OPT_OUT_CHECKED = '2026-11-25';
-
-/** California DROP page, linked from cppa.ca.gov; checked on OPT_OUT_CHECKED. */
-export const DROP_URL = 'https://privacy.ca.gov/drop/';
-
-export interface OptOutSite {
-  id: string;
-  name: string;
-  /** Other brands the same request covers, as the site or its registry filing lists them. */
-  covers: string[];
-  /** Privacy address published on the site's own page or in its CA registry filing. */
-  email?: string;
-  /** Where the email address was found. */
-  emailSource?: string;
-  /** Opt-out page (answered 200 when checked). */
-  form?: string;
-  formLabel?: string;
-  /** One short line on what the site asks for. */
-  note: string;
-}
-
-/**
- * Every URL here answered 200 to curl on OPT_OUT_CHECKED, and every email
- * address was read on the site's own page or in the California data broker
- * registry (cppa.ca.gov/data_broker_registry/registry.csv). Routes that
- * could not be checked are left out on purpose; do not add guessed ones.
- */
-export const OPT_OUT_SITES: OptOutSite[] = [
-  {
-    id: 'peopleconnect',
-    name: 'PeopleConnect',
-    covers: ['TruthFinder', 'Instant Checkmate', 'Intelius', 'USSearch'],
-    email: 'privacy@peopleconnect.us',
-    emailSource: 'listed on its Suppression Center page',
-    form: 'https://suppression.peopleconnect.us/',
-    formLabel: 'PeopleConnect Suppression Center',
-    note: 'The form starts with your email address and sends a verification link; one suppression covers all four sites.',
-  },
-  {
-    id: 'beenverified',
-    name: 'BeenVerified',
-    covers: ['PeopleLooker', 'PeopleSmart', 'NeighborWho', 'Ownerly'],
-    email: 'privacy@beenverified.com',
-    emailSource: 'listed in its privacy policy and its California registry filing',
-    form: 'https://www.beenverified.com/faq/privacy/',
-    formLabel: 'BeenVerified privacy policy (links to its opt-out form)',
-    note: 'BeenVerified verifies your identity before it acts on a request.',
-  },
-  {
-    id: 'spokeo',
-    name: 'Spokeo',
-    covers: [],
-    email: 'privacy@spokeo.com',
-    emailSource: 'listed on its opt-out page',
-    form: 'https://www.spokeo.com/optout',
-    formLabel: 'Spokeo opt-out',
-    note: 'The form asks for the URL of your listing and an email address, then sends a confirmation link. Each listing is opted out separately.',
-  },
-  {
-    id: 'whitepages',
-    name: 'Whitepages',
-    covers: [],
-    form: 'https://www.whitepages.com/suppression-requests',
-    formLabel: 'Whitepages opt-out',
-    note: 'The form asks for the URL of your listing, then verifies you with an automated phone call and a 4-digit code.',
-  },
-  {
-    id: 'mylife',
-    name: 'MyLife',
-    covers: [],
-    email: 'membersupport@mylife.com',
-    emailSource: 'listed in its privacy policy and its California registry filing',
-    note: 'MyLife verifies your identity before it acts, for example by confirming your email or home address.',
-  },
-];
-
-export const OPT_OUT_PRIVACY_LINE = 'Nothing you type here is sent to this site: your browser builds the email and hands it to your own email app.';
-
-function optOutSiteItem(s: OptOutSite): string {
-  const covers = s.covers.length ? `<p class="meta">${t('Also covers {list}.', { list: esc(s.covers.join(', ')) })}</p>` : '';
-  const rows = [
-    s.email
-      ? t('<dt>Email</dt><dd>{link} <span class="meta">({source})</span></dd>', {
-          link: `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>`,
-          source: esc(t(s.emailSource ?? '')),
-        })
-      : '',
-    s.form ? t('<dt>Web form</dt><dd>{link}</dd>', { link: `<a href="${esc(s.form)}">${esc(t(s.formLabel ?? ''))}</a>` }) : '',
-  ].join('');
-  return `<li id="site-${esc(s.id)}"><h3>${esc(s.name)}</h3>${covers}<dl class="dl">${rows}</dl><p class="meta">${esc(t(s.note))}</p></li>`;
-}
-
-export interface OtherOptOut {
-  id: string;
-  name: string;
-  /** What the opt-out stops, in a few words. */
-  stops: string;
-  /** Opt-out page (answered 200 to curl when checked). */
-  url: string;
-  urlLabel: string;
-  /** Phone route, only where the service's own site publishes it. */
-  phone?: string;
-  /** One short note: what it does and does not do, any time limit or fee, as the service's own site states it. */
-  note: string;
-}
-
-/**
- * Opt-outs beyond people-search sites. Not email routes, so they stay out of
- * the email builder. Every URL answered 200 to curl on OPT_OUT_CHECKED and
- * every fact in a note was read on the service's own site that day. Left out
- * because they could not be checked: OptOutPrescreen.com and the DAA's
- * optout.aboutads.info / youradchoices.com (both refuse automated requests),
- * Money Mailer and Valassis/RedPlum (no consumer mail opt-out page found).
- */
-export const OTHER_OPT_OUTS: OtherOptOut[] = [
-  {
-    id: 'donotcall',
-    name: 'National Do Not Call Registry',
-    stops: 'Telemarketing calls',
-    url: 'https://www.donotcall.gov/register.html',
-    urlLabel: 'Register a number at donotcall.gov',
-    phone: '1-888-382-1222',
-    note: 'Free, for home or mobile numbers. Most telemarketers should stop calling 31 days after you register; charities, political groups, debt collectors and surveys may still call.',
-  },
-  {
-    id: 'dmachoice',
-    name: 'DMAchoice',
-    stops: 'Unsolicited marketing mail',
-    url: 'https://www.dmachoice.org/register.php',
-    urlLabel: 'DMAchoice registration',
-    note: `Run by the ANA. A ${DMACHOICE_FEE} fee online ($9 by mail) for a 10-year registration. The site says it will not eliminate all promotional mail.`,
-  },
-  {
-    id: 'valpak',
-    name: 'Valpak',
-    stops: 'Valpak’s blue-envelope coupon mailings',
-    url: 'https://www.valpak.com/remove-address',
-    urlLabel: 'Valpak address removal',
-    note: 'Covers Valpak mailings only. Valpak says it can take several weeks for them to stop, because mailings are prepared weeks in advance.',
-  },
-  {
-    id: 'nai',
-    name: 'Network Advertising Initiative (NAI)',
-    stops: 'Some targeted online ads, one setting at a time',
-    url: 'https://thenai.org/how-to-opt-out/',
-    urlLabel: 'NAI: How to opt out',
-    note: 'There is no single switch: its old opt-out tool now redirects to this guide to the ad privacy settings in your browser, phone and TV, plus a Chrome extension that sends a Global Privacy Control signal.',
-  },
-];
-
-function otherOptOutItem(o: OtherOptOut): string {
-  const phone = o.phone
-    ? t('<dt>Phone</dt><dd>{link}</dd>', { link: `<a href="tel:${esc(o.phone.replace(/-/g, ''))}" class="nowrap">${esc(o.phone)}</a>` })
-    : '';
-  const rows = t('<dt>Stops</dt><dd>{stops}</dd><dt>Route</dt><dd>{link}</dd>', {
-    stops: esc(t(o.stops)),
-    link: `<a href="${esc(o.url)}">${esc(t(o.urlLabel))}</a>`,
-  });
-  return `<li id="other-${esc(o.id)}"><h3>${esc(o.name)}</h3><dl class="dl">${rows}${phone}</dl><p class="meta">${esc(otherOptOutNote(o))}</p></li>`;
-}
-
-/** An OTHER_OPT_OUTS note in the current language (the DMAchoice note embeds the fee). */
-export function otherOptOutNote(o: OtherOptOut): string {
-  if (o.id === 'dmachoice') {
-    return t('Run by the ANA. A {fee} fee online ($9 by mail) for a 10-year registration. The site says it will not eliminate all promotional mail.', { fee: DMACHOICE_FEE });
-  }
-  return t(o.note);
-}
-
-export interface GuideLink {
-  url: string;
-  label: string;
-}
-
-/** A privacy setting or request at one company: information only, never in the email builder. */
-export interface GuideEntry {
-  id: string;
-  name: string;
-  /** One or two short sentences: what it does and how to do it, as the company's own page says. */
-  text: string;
-  /** The company's own pages (or, for credit freezes, the FTC's). */
-  links: GuideLink[];
-  /** Address the company's own page gives for the request. */
-  email?: string;
-}
-
-/**
- * Google privacy settings and removal requests. Every URL answered 200 on
- * OPT_OUT_CHECKED (account pages answer with Google's sign-in, as they do in
- * a browser) and is the one Google's own help article links to; every step
- * was read in that article the same day:
- *   support.google.com/maps/answer/15439776 (Street View blur),
- *   websearch/answer/12719076 and 9673730 (Results about you, removals),
- *   My-Ad-Center-Help/answer/12155656 (personalized ads),
- *   accounts/answer/54068 and 465 (Web & App Activity, auto-delete),
- *   youtube/answer/95725 (YouTube History), accounts/answer/3118687 (Timeline).
- * Location History is now Timeline, so the two are one entry.
- */
-export const GOOGLE_OPT_OUTS: GuideEntry[] = [
-  {
-    id: 'street-view',
-    name: 'Blur your house on Google Maps (Street View)',
-    text: 'Open Street View of your home in Google Maps, click “Report a Problem” in the bottom right and choose your home. Google asks for proof of address, such as a utility bill with your name blacked out, reviews the request, and the blur is permanent.',
-    links: [{ url: 'https://support.google.com/maps/answer/15439776', label: 'Google Maps Help: Blur Street View imagery' }],
-  },
-  {
-    id: 'results-about-you',
-    name: 'Find your address or phone number in Search',
-    text: 'Google’s Results about you tool finds Search results that show your home address, phone number or email address, and lets you ask for each one to be removed. It can also alert you when new ones appear.',
-    links: [{ url: 'https://myactivity.google.com/results-about-you', label: 'Results about you' }],
-  },
-  {
-    id: 'search-removal',
-    name: 'Remove other personal information from Search',
-    text: 'For ID numbers, bank or card numbers, images of your signature or ID, private records or doxxing, send Google a removal request with the URL of each page. Google can only remove the result from Search; the page stays on the website.',
-    links: [{ url: 'https://support.google.com/websearch/answer/9673730', label: 'Google Search Help: Remove my private info' }],
-  },
-  {
-    id: 'ad-center',
-    name: 'Turn off personalized ads',
-    text: 'Sign in, open My Ad Center and select Off next to Personalized ads. Google still shows ads, but they are no longer based on your saved info and activity.',
-    links: [{ url: 'https://myadcenter.google.com/', label: 'My Ad Center' }],
-  },
-  {
-    id: 'activity',
-    name: 'Turn off Web & App Activity, or auto-delete it',
-    text: 'In your Google Account’s activity controls, turn off Web & App Activity, and choose to delete past activity at the same time if you want. Or keep it on and set Auto-delete, so Google only keeps activity for the period you pick.',
-    links: [{ url: 'https://myaccount.google.com/activitycontrols', label: 'Google activity controls' }],
-  },
-  {
-    id: 'youtube',
-    name: 'Pause YouTube watch and search history',
-    text: 'In My Activity, open YouTube History, go to the Controls tab and turn it off. Videos you watch and your YouTube searches stop being saved; past history can be deleted on the same page.',
-    links: [{ url: 'https://myactivity.google.com/product/youtube', label: 'YouTube History in My Activity' }],
-  },
-  {
-    id: 'timeline',
-    name: 'Turn off Google Maps Timeline',
-    text: 'Timeline saves the places you go and the routes you take. Turn it off in the Timeline section of your Google Account, and delete past visits in the Google Maps app on each phone, because the data is kept on the phone.',
-    links: [{ url: 'https://myaccount.google.com/activitycontrols/location', label: 'Timeline settings in your Google Account' }],
-  },
-];
-
-/**
- * Other companies' privacy settings. Every URL answered 200 on OPT_OUT_CHECKED
- * (AT&T's pages refuse curl but answered a browser-style request) and every
- * step was read on the company's own page that day. Left out because they
- * could not be checked: TransUnion (its site blocks automated requests; named
- * but not linked), LG Live Plus and Roku (no readable current help page),
- * Meta / Facebook (every page refuses automated requests) and Bing's removal
- * request (the page only renders in a browser).
- */
-export const MORE_OPT_OUTS: GuideEntry[] = [
-  {
-    id: 'credit-freeze',
-    name: 'Credit freeze',
-    text: 'A freeze is not an opt-out, it is a lock: nobody, you included, can open new credit in your name until you lift it yourself, which you do before you apply for credit. The FTC says it costs nothing to place or lift; freeze at each bureau separately, including TransUnion at transunion.com (its site blocked our automated checks, so we do not link it).',
-    links: [
-      { url: 'https://www.equifax.com/personal/credit-report-services/credit-freeze/', label: 'Equifax security freeze' },
-      { url: 'https://www.experian.com/help/credit-freeze/', label: 'Experian security freeze' },
-      { url: 'https://www.innovis.com/personal/securityFreeze', label: 'Innovis security freeze' },
-      { url: 'https://consumer.ftc.gov/articles/credit-freezes-and-fraud-alerts', label: 'FTC: Credit freezes and fraud alerts' },
-    ],
-  },
-  {
-    id: 'carriers',
-    name: 'Phone carriers',
-    text: 'Verizon’s Custom Experience (based on the websites and apps you use) and AT&T’s Personalized ad program are on unless you opt out in your account’s privacy settings; Verizon also takes opt-outs at 866-211-0874 (press 2). T-Mobile’s Privacy Dashboard lets you tell it to stop using your data for advertising.',
-    links: [
-      { url: 'https://www.verizon.com/support/verizon-custom-experience-programs-faqs/', label: 'Verizon Custom Experience FAQ (how to opt out)' },
-      { url: 'https://att.com/PrivacyChoices', label: 'AT&T privacy choices (sign in)' },
-      { url: 'https://www.t-mobile.com/privacy-center/dashboard', label: 'T-Mobile Privacy Dashboard' },
-    ],
-  },
-  {
-    id: 'samsung-tv',
-    name: 'Samsung smart TVs',
-    text: 'If you agreed to Viewing Information Services when you set up the TV, it uses Automatic Content Recognition to record what you watch. You can turn it off at any time in the TV’s Settings menu.',
-    links: [{ url: 'https://www.samsung.com/us/support/answer/ANS10010616/', label: 'Samsung: Automatic Content Recognition' }],
-  },
-  {
-    id: 'microsoft',
-    name: 'Microsoft and Bing ads',
-    text: 'Sign in to your Microsoft account’s ad settings and turn off personalized ads. Microsoft still shows ads, but not ones based on the searches, purchases and other activity it has collected.',
-    links: [{ url: 'https://account.microsoft.com/privacy/ad-settings', label: 'Microsoft ad settings' }],
-  },
-  {
-    id: 'apple-maps',
-    name: 'Blur your house in Apple Maps (Look Around)',
-    text: 'Apple blurs faces and license plates in Look Around. To ask Apple to blur your house too, email the address on its image collection page.',
-    links: [{ url: 'https://maps.apple.com/imagecollection', label: 'Apple Maps Image Collection' }],
-    email: 'MapsImageCollection@apple.com',
-  },
-  {
-    id: 'venmo',
-    name: 'Venmo',
-    text: 'Payments set to Public or Friends show the names and the note. In the app, go to the Me tab, tap the Settings gear, then Privacy, and choose Private; the same menu can hide all your past payments.',
-    links: [{ url: 'https://help.venmo.com/cs/articles/changing-payment-privacy-hiding-past-payments-vhel191', label: 'Venmo Help: Changing payment privacy' }],
-  },
-  {
-    id: 'strava',
-    name: 'Strava',
-    text: 'In Settings, Privacy Controls, Map Visibility, enter your home address to hide the part of any activity that starts or ends near it, or hide the start and end of every activity. Strava warns this does not make a hidden place impossible to work out.',
-    links: [{ url: 'https://support.strava.com/en-us/articles/15402012-how-do-i-edit-my-map-visibility-on-strava', label: 'Strava Support: Edit your map visibility' }],
-  },
-];
-
-/**
- * More data brokers, after the five in OPT_OUT_SITES. Web forms only, so
- * information only: never in the email builder. Every URL answered 200 on
- * OPT_OUT_CHECKED and every step was read on the broker's own page that day
- * (ZoomInfo: the request form's own host refuses automated requests, so the
- * link is its privacy page, which explains the request and links to it).
- * Left out because they could not be checked: TruePeopleSearch,
- * FastPeopleSearch, FamilyTreeNow, USPhoneBook, ZabaSearch, Radaris, Nuwber
- * and PeopleFinders (all answer automated requests with a captcha or block
- * page) and PeekYou (its domain now shows a court notice, no search or
- * opt-out). Do not add guessed routes.
- */
-export const MORE_BROKERS: GuideEntry[] = [
-  {
-    id: 'checkpeople',
-    name: 'CheckPeople',
-    text: 'Its Suppression Center starts with your email address and sends a verification link; from there you manage your listing on the people-search sites CheckPeople owns.',
-    links: [{ url: 'https://checkpeople.com/opt-out', label: 'CheckPeople Suppression Center' }],
-  },
-  {
-    id: 'thatsthem',
-    name: 'ThatsThem',
-    text: 'The opt-out form asks for your full name, street address, city, state, ZIP code, email and phone. ThatsThem says requests are usually processed within 72 hours and it emails you when done.',
-    links: [{ url: 'https://thatsthem.com/optout', label: 'ThatsThem opt-out' }],
-  },
-  {
-    id: 'pipl',
-    name: 'Pipl',
-    text: 'The removal form asks for your full name, email address and a short message, and lets you ask for deletion. Pipl may email you to verify the request.',
-    links: [{ url: 'https://pipl.com/personal-information-removal-request', label: 'Pipl: Request removal of your personal information' }],
-  },
-  {
-    id: 'acxiom',
-    name: 'Acxiom',
-    text: 'A marketing data broker rather than a search site. Its opt-out page takes requests from anyone in the US to stop the sale of their data, and points to requests to see or delete it.',
-    links: [{ url: 'https://www.acxiom.com/optout/', label: 'Acxiom opt-out requests' }],
-  },
-  {
-    id: 'lexisnexis',
-    name: 'LexisNexis Risk Solutions',
-    text: 'Its opt-out page covers direct marketing lists, prescreened credit and insurance offers, and an opt-out for people whose personal safety is under threat.',
-    links: [{ url: 'https://consumer.risk.lexisnexis.com/opt', label: 'LexisNexis: Request an opt-out' }],
-  },
-];
-
-/** Work-contact databases: for people whose work email or job is listed. Same checks as MORE_BROKERS. */
-export const WORK_BROKERS: GuideEntry[] = [
-  {
-    id: 'zoominfo',
-    name: 'ZoomInfo',
-    text: 'Use the Request Removal link on its privacy page. Once processed, your profile is no longer available in ZoomInfo’s products.',
-    links: [{ url: 'https://www.zoominfo.com/trust-center/your-privacy', label: 'ZoomInfo: Your privacy (links to its removal request)' }],
-  },
-  {
-    id: 'lusha',
-    name: 'Lusha',
-    text: 'Lusha’s privacy notice links to this page to remove your data. After you opt out, it keeps you on a suppression list.',
-    links: [{ url: 'https://www.lusha.com/privacy-center/request-removal/', label: 'Lusha: Request removal' }],
-  },
-  {
-    id: 'apollo',
-    name: 'Apollo',
-    text: 'Enter your work email address on its removal page. Apollo removes your profile and keeps only that address, to honor the opt-out.',
-    links: [{ url: 'https://www.apollo.io/privacy-policy/remove', label: 'Apollo: Remove your information' }],
-  },
-];
-
-/**
- * Keep the data from coming back. Information only. Every URL answered 200
- * on OPT_OUT_CHECKED and every fact was read on the linked page that day
- * (free plans: DuckDuckGo help, Relay and SimpleLogin pricing, Privacy.com
- * pricing, Permission Slip's Free column). Left out because they could not
- * be checked: Facebook and Instagram (Meta refuses automated requests) and
- * X (a captcha page), so their settings are not linked.
- */
-export const KEEP_OFF: GuideEntry[] = [
-  {
-    id: 'mask-email',
-    name: 'Mask your email address',
-    text: 'Give sign-ups a free forwarding address instead of your real one, so your real address does not spread to new lists. DuckDuckGo Email Protection makes unlimited addresses; Firefox Relay’s free plan gives you 5 and SimpleLogin’s gives you 10.',
-    links: [
-      { url: 'https://duckduckgo.com/duckduckgo-help-pages/email-protection/what-is-duckduckgo-email-protection', label: 'DuckDuckGo Email Protection' },
-      { url: 'https://relay.firefox.com/', label: 'Firefox Relay' },
-      { url: 'https://simplelogin.io/pricing/', label: 'SimpleLogin plans' },
-    ],
-  },
-  {
-    id: 'mask-phone',
-    name: 'Mask your phone number',
-    text: 'Google Voice gives you a second phone number for calls and texts; in the US you choose it, and almost all calls to the US and Canada are free. Give it to loyalty cards, deliveries and sign-ups instead of your own.',
-    links: [{ url: 'https://support.google.com/voice/answer/115061', label: 'Google Voice Help: Set up Google Voice' }],
-  },
-  {
-    id: 'mask-card',
-    name: 'Mask your card number',
-    text: 'Privacy.com’s free plan makes up to 12 virtual card numbers a month, each locked to one shop or used once. Many banks offer their own virtual card numbers too; look in your bank’s app.',
-    links: [{ url: 'https://www.privacy.com/pricing', label: 'Privacy.com plans' }],
-  },
-  {
-    id: 'close-accounts',
-    name: 'Close old accounts',
-    text: 'Deleting an account is the only way to stop that company holding your data. JustDeleteMe has direct links to delete your account at hundreds of sites, and says how hard each one is.',
-    links: [{ url: 'https://justdeleteme.xyz/', label: 'JustDeleteMe' }],
-  },
-  {
-    id: 'breaches',
-    name: 'Check for breaches',
-    text: 'Have I Been Pwned is free: enter your email address to see which data breaches it was in. Change the password at each site it names, and delete the accounts you no longer use.',
-    links: [{ url: 'https://haveibeenpwned.com/', label: 'Have I Been Pwned' }],
-  },
-  {
-    id: 'social',
-    name: 'Lock down social accounts',
-    text: 'Make your accounts private, turn off being found by search engines where there is a setting for it, and hide or delete old public posts. LinkedIn’s Visibility settings control who can see your profile, and TikTok’s help explains choosing between a private and a public account.',
-    links: [
-      { url: 'https://www.linkedin.com/help/linkedin/answer/a1337839', label: 'LinkedIn Help: Manage your account and privacy settings' },
-      { url: 'https://support.tiktok.com/en/account-and-privacy/account-privacy-settings', label: 'TikTok Support: Account privacy settings' },
-    ],
-  },
-  {
-    id: 'permission-slip',
-    name: 'Permission Slip',
-    text: 'A free app, now part of DeleteMe, that sends do-not-sell and delete requests to the companies you pick and tracks each one. Its paid Plus plan adds automatic broker opt-outs; the free plan is enough to send the requests yourself.',
-    links: [{ url: 'https://joindeleteme.com/permission-slip/', label: 'Permission Slip' }],
-  },
-  {
-    id: 'address-confidentiality',
-    name: 'Address confidentiality programs',
-    text: 'If you are at risk from stalking or domestic violence, many states run a program so you do not have to give out your home address. Check your state’s program; the Safety Net Project keeps a table of them (last updated March 2023).',
-    links: [{ url: 'https://www.techsafety.org/address-confidentiality-programs', label: 'Safety Net Project: Address Confidentiality Programs' }],
-  },
-];
-
-/** Name of the reminder file built in the browser by optout.js. */
-export const RECHECK_FILENAME = 'spam-patterns-recheck.ics';
-
-function keepOffSection(): string {
-  return `<h2 id="keep-off">${t('Stop it coming back')}</h2>
-<p>${t('Paid removal services charge for doing this over and over: they find listings, file opt-outs, and check again every few months because listings come back. These free steps keep less of your data flowing back in.')}</p>
-<p class="notice notice-info">${t('Paid services cannot delete public records, court records or property records either, and neither can this page. Suppression hides a listing; it does not delete the record.')}</p>
-<ul class="script-list" id="keep-off-list">
-${KEEP_OFF.map((e) => guideEntryItem('keep', e)).join('\n')}
-</ul>
-<p class="meta">${t('Facebook, Instagram and X blocked our automated checks, so we do not link their privacy settings here.')}</p>
-<h3 id="recheck">${t('Check again in three months')}</h3>
-<p>${t('Listings come back when new data arrives. Come back to this page in three months and go through the list again.')}</p>
-<p><a class="btn btn-secondary" id="recheck-ics" href="#recheck" download="${RECHECK_FILENAME}" hidden>${t('Add a reminder to my calendar')}</a></p>
-<p class="meta" id="recheck-note" hidden>${t('The calendar file is made in your browser from today’s date. Nothing is sent to this site or stored.')}</p>`;
-}
-
-function guideEntryItem(prefix: string, e: GuideEntry): string {
-  const links = e.links.map((l) => `<a href="${esc(l.url)}">${esc(t(l.label))}</a>`).join('<br>');
-  const email = e.email ? t('<dt>Email</dt><dd>{link}</dd>', { link: `<a href="mailto:${esc(e.email)}">${esc(e.email)}</a>` }) : '';
-  return `<li id="${prefix}-${esc(e.id)}"><h3>${esc(t(e.name))}</h3><p>${esc(t(e.text))}</p><dl class="dl">${t('<dt>Go to</dt><dd>{links}</dd>', { links })}${email}</dl></li>`;
-}
-
-// ---------------- Ask an AI assistant to opt out for you (copyable prompt) ----------------
-
-/**
- * The email format the prompt gives the assistant, in English on every page
- * language like the builder's email. It is exactly what optout.js buildEmail
- * writes with these bracketed fields (test/optout-ai.test.ts checks it).
- */
-export const AI_EMAIL_FIELDS = { name: '[full name]', siteName: '[site name]', url: '[listing URL]', reply: '[reply email address]' };
-export const AI_EMAIL_TEMPLATE = [
-  'Subject: Request to suppress/remove my personal information',
-  '',
-  'Hello,',
-  '',
-  'My name is [full name]. Please suppress or remove my personal information from name search on [site name].',
-  '',
-  'My listing: [listing URL]',
-  '',
-  'Please confirm when this is done by replying to [reply email address].',
-  '',
-  'Thank you,',
-  '[full name]',
-];
-
-/**
- * The prompt a visitor pastes into an AI assistant, in the current page
- * language. Plain text (the caller escapes it). The list is built from the
- * same data as the page, so it stays in step with the sections below.
- */
-export function aiOptOutPrompt(): string {
-  const out: string[] = [];
-  const bullet = (s: string) => out.push(`- ${s}`);
-  let n = 0;
-  const item = (head: string, rows: string[]) => {
-    n += 1;
-    out.push(`${n}. ${head}`, ...rows.filter(Boolean).map((r) => `   ${r}`));
-  };
-  out.push(
-    t('Please help me opt out of people-search sites and other places that collect and share my personal data. The list below comes from {url} (routes checked {date}). If you can open web pages, read that page for the full details.', {
-      url: 'https://spampatterns.com/opt-out',
-      date: OPT_OUT_CHECKED,
-    }),
-    '',
-    t('BEFORE YOU START'),
-  );
-  bullet(t('Ask me for my full legal name and for the email address replies should go to.'));
-  bullet(t('Ask whether I already know the URL of my listing on any of these sites, or offer to search for it. Show me each listing you find and use it only after I confirm it is mine.'));
-  out.push('', t('RULES'));
-  bullet(t('Never invent personal details. Never guess an email address or a listing URL: use only the addresses and links in this list, or ones I give you.'));
-  bullet(t('Never pay for anything, never start a trial or a subscription, and never delete an account. If a route asks for money, stop and tell me.'));
-  bullet(t('Draft every email from the format below and keep the email itself in English. Show me each email before you send it, and send nothing until I say yes.'));
-  bullet(t('Steps that need my own click, an email confirmation, a phone verification, a CAPTCHA or a password stay with me. Hand them back to me with the exact step and the link.'));
-  bullet(t('Never tell me an opt-out worked when the request is only sent and waiting.'));
-  out.push('', t('HOW TO WORK'));
-  bullet(t('Go through the list in order. For each item, report one of: done; sent and waiting; needs me (with the exact step and link); could not be done (with the reason).'));
-  bullet(t('If you cannot send email or open web pages yourself, give me the finished email or the exact steps for each item instead.'));
-  bullet(t('At the end, give me a short checklist: what is done, what is waiting, and what I still have to do myself.'));
-  out.push('', t('EMAIL FORMAT (KEEP IT IN ENGLISH)'), ...AI_EMAIL_TEMPLATE, t('Leave out the “My listing” line when there is no listing URL.'),
-    t('This format is for the people-search sites. For any other email in the list, write a short, plain request in English and show it to me first.'),
-  );
-  out.push('', t('THE LIST'), '', t('People-search sites'));
-  for (const s of OPT_OUT_SITES) {
-    item(s.name, [
-      s.covers.length ? t('Also covers {list}.', { list: s.covers.join(', ') }) : '',
-      s.email ? t('Email: {email}', { email: s.email }) : '',
-      s.form ? t('Web form: {url}', { url: s.form }) : '',
-      t(s.note),
-    ]);
-  }
-  out.push('', t('More data brokers'));
-  for (const e of [...MORE_BROKERS, ...WORK_BROKERS]) item(e.name, e.links.map((l) => t('Web form: {url}', { url: l.url })));
-  out.push('', t('Other opt-outs'));
-  for (const o of OTHER_OPT_OUTS) {
-    item(`${o.name}: ${t(o.stops)}`, [o.url, o.phone ? t('Phone: {phone}', { phone: o.phone }) : '', otherOptOutNote(o)]);
-  }
-  out.push('', 'Google');
-  for (const e of GOOGLE_OPT_OUTS) item(t(e.name), e.links.map((l) => l.url));
-  out.push('', t('More places to opt out'));
-  for (const e of MORE_OPT_OUTS) item(t(e.name), [...e.links.map((l) => l.url), e.email ? t('Email: {email}', { email: e.email }) : '']);
-  return out.join('\n');
-}
-
-function aiOptOutSection(): string {
-  return `<h2 id="ai">${t('Ask an AI assistant to do it for you')}</h2>
-<p>${t('Opting out by hand takes a while. You can copy the prompt below, paste it into a chat with your AI assistant (Muse, ChatGPT, Claude or another one), answer its questions, and let it work through the list.')}</p>
-<p>${t('Some steps stay with you: anything that needs your own click, an email confirmation, a phone verification, a CAPTCHA or a password. The prompt tells the assistant to hand those back to you with clear instructions, and to show you every email before it sends it.')}</p>
-<div class="ai-copy"><button class="btn btn-secondary" type="button" id="ai-copy" hidden>${t('Copy the prompt')}</button><span class="meta" id="ai-copy-status" role="status"></span></div>
-<div class="ai-prompt-wrap"><pre class="scrubbed panel ai-prompt" id="ai-prompt" tabindex="0" aria-label="${esc(t('Prompt for your AI assistant'))}">${esc(aiOptOutPrompt())}</pre><button class="ai-copy-icon" type="button" id="ai-copy-icon" hidden aria-label="${esc(t('Copy the prompt'))}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>`;
-}
-
-export function optOutPage(ctx: PageCtx): string {
-  const hero = {
-    kicker: t('Practical next steps'),
-    title: t('Opt out of people-search sites'),
-    html: `<p class="lead">${t('A lot of spam texts start on a people-search site: someone looks up a name and gets a phone number. This page helps you ask the biggest sites to take your listing down.')}</p>`,
-  };
-  const options = OPT_OUT_SITES.map(
-    (s) =>
-      `<option value="${esc(s.id)}" data-name="${esc(s.name)}"${s.email ? ` data-email="${esc(s.email)}"` : ''}${s.form ? ` data-form="${esc(s.form)}" data-form-label="${esc(t(s.formLabel ?? ''))}"` : ''} data-note="${esc(t(s.note))}">${s.email ? esc(s.name) : t('{name} (web form only)', { name: esc(s.name) })}</option>`,
-  ).join('');
-  // The generated email stays in English (see optout.js); say so on translated pages only.
-  const englishEmailNote =
-    currentLang() === 'en' ? '' : `<p class="meta">${t('The email is written in English because these companies handle requests in English.')}</p>\n`;
-  const body = `<div class="prose">
-
-<h2 id="what">${t('What these sites are')}</h2>
-<p>${t('People-search sites publish your name, past and current addresses, phone numbers, relatives and more, collected from public records and other sources. Anyone can look you up. Taking yourself off them leaves less of your information in circulation for scammers and spammers to use.')}</p>
-
-<h2 id="limits">${t('The limits of opting out')}</h2>
-<ul>
-<li>${t('Suppression hides your listing from name search. It does not delete the public records underneath.')}</li>
-<li>${t('Listings come back when new data arrives. Check again every few months.')}</li>
-<li>${t('Some sites ask you to prove who you are, with an email link or a phone call with a code. That is their process, not ours.')}</li>
-</ul>
-<p class="notice notice-info">${t('<strong>Use a secondary email address.</strong> These sites send confirmation messages. A secondary address keeps them, and anything that follows, out of your main inbox.')}</p>
-<p>${t('<strong>In California:</strong> the state’s <a href="{url}">Delete Request and Opt-out Platform (DROP)</a>, run by the California Privacy Protection Agency, lets you send one deletion request to every registered data broker (over 600) at once.', { url: esc(DROP_URL) })}</p>
-
-<h2 id="builder">${t('Write the email')}</h2>
-<p><strong>${esc(t(OPT_OUT_PRIVACY_LINE))}</strong></p>
-${englishEmailNote}<noscript><p class="notice notice-info">${t('The email builder needs JavaScript. You can still use the addresses and forms in the list below.')}</p></noscript>
-<div id="optout-app" hidden>
-<div class="field">
-<label for="o-name">${t('Your full name')}</label>
-<input id="o-name" type="text" autocomplete="name" maxlength="100" aria-describedby="e-o-name">
-<p class="field-error" id="e-o-name" hidden></p>
-</div>
-<div class="field">
-<label for="o-site">${t('The site you want to contact')}</label>
-<select id="o-site">${options}</select>
-</div>
-<div class="field">
-<label for="o-url">${t('The URL of your listing on that site <span class="optional">(optional)</span>')}</label>
-<p class="help" id="h-o-url">${t('Search for yourself on the site and copy the address of your listing page.')}</p>
-<input id="o-url" type="text" inputmode="url" autocomplete="off" maxlength="300" aria-describedby="h-o-url e-o-url">
-<p class="field-error" id="e-o-url" hidden></p>
-</div>
-<div class="field">
-<label for="o-reply">${t('The email address you want the reply sent to')}</label>
-<input id="o-reply" type="text" inputmode="email" autocomplete="email" maxlength="120" aria-describedby="e-o-reply">
-<p class="field-error" id="e-o-reply" hidden></p>
-</div>
-<div id="o-build-wrap"><button class="btn btn-primary" type="button" id="o-build">${t('Write my email')}</button></div>
-
-<div id="o-email" hidden>
-<h3>${t('Your email')}</h3>
-<p class="meta">${t('Read it before you send it. It opens in your email app; nothing is sent until you send it there.')}</p>
-<div class="panel">
-<dl class="dl">${t('<dt>To</dt><dd id="o-to"></dd><dt>Subject</dt><dd id="o-subject"></dd>')}</dl>
-<div class="scrubbed" id="o-body"></div>
-</div>
-<a class="btn btn-primary" id="o-open" href="#builder">${t('Open in my email')}</a>
-<p class="meta" id="o-also" hidden></p>
-</div>
-
-<div id="o-formonly" class="notice notice-info" hidden>
-<p><strong>${t('<span id="o-fo-name"></span> takes opt-outs only through its web form.')}</strong></p>
-<p><a id="o-fo-link" href="#builder"></a></p>
-<p id="o-fo-note"></p>
-</div>
-</div>
-
-${aiOptOutSection()}
-
-<h2 id="sites">${t('The sites and their opt-out routes')}</h2>
-<ul class="script-list" id="site-list">
-${OPT_OUT_SITES.map(optOutSiteItem).join('\n')}
-</ul>
-
-<h2 id="brokers">${t('More data brokers')}</h2>
-<p>${t('Paid removal services cover hundreds of data brokers. These are the next ones to do yourself, each through its own web form, so they are not in the email builder.')}</p>
-<ul class="script-list" id="broker-list">
-${MORE_BROKERS.map((e) => guideEntryItem('broker', e)).join('\n')}
-</ul>
-<p>${t('<strong>If your work email or job is listed:</strong> these work-contact databases sell business profiles.')}</p>
-<ul class="script-list" id="work-broker-list">
-${WORK_BROKERS.map((e) => guideEntryItem('broker', e)).join('\n')}
-</ul>
-<p class="meta">${t('TruePeopleSearch, FastPeopleSearch, FamilyTreeNow, USPhoneBook, ZabaSearch, Radaris, Nuwber and PeopleFinders blocked our automated checks, so we could not confirm their opt-out pages and do not list them here. PeekYou no longer runs a search: its site now shows a court notice.')}</p>
-
-<h2 id="other">${t('Other opt-outs')}</h2>
-<p>${t('These cover calls, mail and ads rather than people-search listings. Each one takes a form or a phone call, not an email.')}</p>
-<ul class="script-list" id="other-list">
-${OTHER_OPT_OUTS.map(otherOptOutItem).join('\n')}
-</ul>
-<p class="meta">${t('OptOutPrescreen.com (prescreened credit and insurance offers) and the Digital Advertising Alliance’s ad opt-out blocked our automated checks, so we do not link them here. The <a href="/junk-mail#prescreened">junk mail guide</a> describes OptOutPrescreen.')}</p>
-
-<h2 id="google">Google</h2>
-<p>${t('Settings in your Google Account that change what Google keeps about you and what it shows about you in Search and Maps. Most of them need you to be signed in.')}</p>
-<ul class="script-list" id="google-list">
-${GOOGLE_OPT_OUTS.map((e) => guideEntryItem('google', e)).join('\n')}
-</ul>
-
-<h2 id="more">${t('More places to opt out')}</h2>
-<p>${t('Settings at other companies that collect data about you. Each link goes to the company’s own page.')}</p>
-<ul class="script-list" id="more-list">
-${MORE_OPT_OUTS.map((e) => guideEntryItem('more', e)).join('\n')}
-</ul>
-<p class="meta">${t('LG and Roku TV settings, Meta (Facebook) ad settings and Bing’s removal request could not be checked automatically, so we do not list them here.')}</p>
-
-${keepOffSection()}
-
-<p class="meta">${t('This page collects no information and links only to the sites named. Routes checked {date}; each site sets its own process and can change it. For spam texts, <a href="/report">file a report here</a> and forward the original to <strong>7726</strong>.', { date: esc(fmtDay(OPT_OUT_CHECKED)) })}</p>
-</div>`;
-  return layout({
-    title: t('Opt out of people-search sites'),
-    path: '/opt-out',
-    body,
-    hero,
-    demo: ctx.cfg.intakeMode === 'demo',
-    scripts: ['/static/js/optout.js'],
-    description: t('How to get your listing off the major people-search sites, with an email builder that runs in your browser, and the limits of opting out.'),
-  });
-}
+export { optOutPage } from './optout-page.ts';
 
 // ---------------- Common scams, by medium (static public-service page) ----------------
 

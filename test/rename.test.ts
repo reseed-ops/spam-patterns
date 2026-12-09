@@ -59,10 +59,11 @@ describe('rename to Spam Patterns', () => {
     assert.ok(text.includes(TAGLINE.replace('A pilot', 'a pilot')));
   });
 
-  it('home page title, wordmark and tagline', async () => {
+  it('home page title, wordmark and pilot status (the tagline itself stays on /project)', async () => {
     const text = await (await fetch(s.base + '/')).text();
     assert.match(text, /<title>[^<]*· Spam Patterns<\/title>/);
-    assert.ok(text.includes('alt="" width="32" height="32">Spam Patterns</a>'));
-    assert.ok(text.includes(`<p class="tagline">${TAGLINE}</p>`));
+    assert.ok(text.includes('alt="" width="36" height="36">Spam Patterns</a>'));
+    assert.ok(text.includes('<p class="status"><span class="dot" aria-hidden="true"></span> Pilot in progress</p>'));
+    assert.ok(text.includes('<p class="headmeta"><span>Public research / pilot</span>'));
   });
 });

@@ -1,10 +1,11 @@
-// /opt-out: people-search opt-out guide with an in-browser email builder.
-// Three layers, as in test/receipts.test.ts:
-//   1. the builder logic in public/static/js/optout.js, loaded directly;
-//   2. the server-rendered page, navigation, sitemap and counter wiring;
-//   3. a real browser (playwright-core + Chromium, skipped without them):
-//      the form builds the email and mailto, a form-only site shows its
-//      link, and nothing the visitor types reaches the server.
+// /opt-out: the Personal Data Removal & Opt-Out Center.
+//   1. the email generator logic in public/static/js/optout.js, loaded directly;
+//   2. the server-rendered page: order, SEO, navigation, sitemap, counters,
+//      CSP-clean markup, links only to checked destinations;
+//   3. a real browser: the generator builds every request type, form-only
+//      organizations get wording and a link but no address, copy and clear
+//      work, and nothing the visitor types reaches the server, the URL or
+//      storage (the network/storage audit).
 // Names and addresses are fictional (example.com).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -14,26 +15,30 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import vm from 'node:vm';
 import { SITEMAP_PATHS, SITEMAP_XML } from '../src/app.ts';
-import { DROP_URL, GOOGLE_OPT_OUTS, KEEP_OFF, MORE_BROKERS, MORE_OPT_OUTS, OPT_OUT_PRIVACY_LINE, OPT_OUT_SITES, OTHER_OPT_OUTS, WORK_BROKERS } from '../src/pages.ts';
+import { DATASET, ENTRIES, emailTypesFor, generatorEntries } from '../src/optout-data.ts';
+import { OPTOUT_DESCRIPTION, OPTOUT_TITLE } from '../src/optout-page.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
 
-interface Email { to: string; subject: string; body: string }
+interface Email { subject: string; body: string }
 interface Api {
-  SUBJECT: string;
-  buildEmail(i: { to: string; siteName: string; name: string; url?: string; reply: string }): Email;
-  mailtoHref(e: Email): string;
-  validate(i: { name: string; url?: string; reply: string }): Record<string, string>;
+  TYPES: Record<string, { subject: string; sentence: string }>;
+  CLOSING: string;
+  buildRequestEmail(i: { type: string; orgName: string; name?: string; url?: string; ref?: string }): Email;
+  mailtoHref(to: string, e: Email): string;
+  validateDraft(i: { name?: string; url?: string; ref?: string }): Record<string, string>;
 }
 const SRC = readFileSync(new URL('../public/static/js/optout.js', import.meta.url), 'utf8');
 function load(): Api {
-  const sandbox: { window: Record<string, unknown> } = { window: {} };
+  const sandbox: Record<string, unknown> = {};
+  sandbox.window = sandbox;
   vm.runInNewContext(SRC, sandbox);
-  return sandbox.window.STMOptOut as Api;
+  const o = sandbox.STMOptOut as Api;
+  return { ...o, buildRequestEmail: (i) => ({ ...o.buildRequestEmail(i) }), validateDraft: (i) => ({ ...o.validateDraft(i) }) };
 }
 const O = load();
 
 /** Parse a mailto: href back into its parts. */
-function parseMailto(href: string): Email {
+function parseMailto(href: string): Email & { to: string } {
   assert.ok(href.startsWith('mailto:'), href);
   const [to, query] = href.slice('mailto:'.length).split('?') as [string, string];
   const q: Record<string, string> = {};
@@ -44,69 +49,78 @@ function parseMailto(href: string): Email {
   return { to, subject: q.subject!, body: q.body! };
 }
 
-const withEmail = OPT_OUT_SITES.find((s) => s.id === 'spokeo')!;
-const formOnly = OPT_OUT_SITES.find((s) => !s.email)!;
+const SPEC: Record<string, [string, string]> = {
+  suppression: ['Personal information removal request', 'Please remove or suppress my personal information from your publicly accessible listings.'],
+  deletion: ['Personal data deletion request', 'Please delete personal information associated with me to the extent permitted by applicable law.'],
+  'sale-sharing': ['Opt-out of personal data sale and sharing', 'Please stop selling or sharing my personal information where applicable.'],
+  access: ['Personal data access request', 'Please provide information about the personal data you hold about me, its sources, purposes and categories of recipients.'],
+  'follow-up': ['Follow-up on privacy request', 'I am following up on my previous privacy request. Please provide its current status and identify any further steps required.'],
+};
 
-describe('opt-out email builder (optout.js)', () => {
-  const input = { to: withEmail.email!, siteName: withEmail.name, name: 'Avery Q. Example', reply: 'avery+optout@example.com' };
-
-  it('builds to, subject and body for a site with a published email', () => {
-    const e = O.buildEmail({ ...input, url: 'https://www.spokeo.com/Avery-Example/Springfield/IL/p123' });
-    assert.equal(e.to, 'privacy@spokeo.com');
-    assert.equal(e.subject, 'Request to suppress/remove my personal information');
-    assert.match(e.body, /^Hello,\r\n\r\nMy name is Avery Q\. Example\. Please suppress or remove my personal information from name search on Spokeo\./);
-    assert.match(e.body, /My listing: https:\/\/www\.spokeo\.com\/Avery-Example\/Springfield\/IL\/p123/);
-    assert.match(e.body, /replying to avery\+optout@example\.com\./);
-    assert.match(e.body, /Thank you,\r\nAvery Q\. Example$/);
-    // No legal claims, citations or deadlines.
-    assert.ok(!/\b(law|act|CCPA|CPRA|days|statute|section|§)\b/i.test(e.body + e.subject), e.body);
-  });
-
-  it('leaves the listing line out when no URL is given', () => {
-    for (const url of [undefined, '', '   ']) {
-      const e = O.buildEmail({ ...input, url });
-      assert.ok(!/listing/i.test(e.body), String(url));
-      assert.ok(!/\r\n\r\n\r\n/.test(e.body));
+describe('email generator (optout.js)', () => {
+  it('every supported request type uses the spec subject and sentence', () => {
+    assert.deepEqual(Object.keys(O.TYPES).sort(), Object.keys(SPEC).sort());
+    for (const [type, [subject, sentence]] of Object.entries(SPEC)) {
+      const e = O.buildRequestEmail({ type, orgName: 'Spokeo', name: 'Avery Example', url: 'https://www.spokeo.com/Avery-Example/p1' });
+      assert.equal(e.subject, subject, type);
+      const lines = e.body.split('\r\n');
+      assert.deepEqual(lines, [
+        'Hello Spokeo Privacy Team,',
+        '',
+        sentence,
+        '',
+        'Relevant listing: https://www.spokeo.com/Avery-Example/p1',
+        '',
+        O.CLOSING,
+        '',
+        'Thank you,',
+        'Avery Example',
+      ], type);
     }
+    assert.equal(O.CLOSING, 'Please confirm receipt of this request, describe any verification requirements and confirm the outcome when processing is complete. If any information must be retained, please explain what is retained and why.');
   });
 
-  it('URL-encodes subject and body in the mailto link, and round-trips exactly', () => {
-    const e = O.buildEmail({ ...input, name: 'Zoë O’Example & Co', url: 'https://example.com/p?a=1&b=2#x' });
-    const href = O.mailtoHref(e);
-    assert.ok(href.startsWith('mailto:privacy@spokeo.com?subject='), href);
-    const query = href.split('?').slice(1).join('?');
-    // Only the two parameters; every reserved character inside them is percent-encoded.
-    assert.deepEqual(query.split('&').map((p) => p.split('=')[0]), ['subject', 'body']);
-    assert.ok(!/[ \r\n#?]/.test(query), 'no raw spaces, newlines, # or ? in the query');
-    assert.ok(query.includes('Request%20to%20suppress%2Fremove%20my%20personal%20information'));
-    assert.ok(query.includes('%0D%0A'), 'CRLF line breaks, encoded');
-    assert.ok(query.includes('Zo%C3%AB%20O%E2%80%99Example%20%26%20Co'));
-    assert.ok(query.includes('https%3A%2F%2Fexample.com%2Fp%3Fa%3D1%26b%3D2%23x'));
-    assert.deepEqual(parseMailto(href), { ...e }); // spread: e comes from the vm realm
+  it('optional fields are left out cleanly: no listing line, a name placeholder, no reference unless following up', () => {
+    for (const url of [undefined, '', '   ']) {
+      const e = O.buildRequestEmail({ type: 'deletion', orgName: 'Acxiom', url });
+      assert.ok(!/Relevant listing/.test(e.body), String(url));
+      assert.ok(!/\r\n\r\n\r\n/.test(e.body), 'no doubled blank lines');
+      assert.match(e.body, /Thank you,\r\n\[Your name\]$/);
+    }
+    assert.ok(!/reference/i.test(O.buildRequestEmail({ type: 'deletion', orgName: 'Acxiom', ref: 'T-123' }).body), 'reference only on follow-ups');
+    const f = O.buildRequestEmail({ type: 'follow-up', orgName: 'Acxiom', ref: 'T-123' });
+    assert.match(f.body, /previous privacy request\. .*\r\n\r\nEarlier request reference: T-123\r\n/);
+    // No legal claims, citations or deadlines beyond the spec wording.
+    assert.ok(!/\b(CCPA|CPRA|GDPR|statute|section|§|days)\b/i.test(f.body));
   });
 
-  it('keeps the mailto link short (well under 2,000 characters at the field limits)', () => {
-    const e = O.buildEmail({ ...input, name: 'N'.repeat(100), url: 'https://example.com/' + 'p'.repeat(280), reply: 'r'.repeat(100) + '@example.com' });
-    assert.ok(O.mailtoHref(e).length < 2000, String(O.mailtoHref(e).length));
+  it('strips line breaks and control characters so nothing can add lines or headers', () => {
+    const e = O.buildRequestEmail({ type: 'suppression', orgName: 'Spokeo', name: 'Avery\r\nBcc: x@example.com\u0000' });
+    assert.match(e.body, /Avery Bcc: x@example\.com$/);
+    const href = O.mailtoHref('privacy@spokeo.com', e);
+    assert.ok(!href.slice(0, href.indexOf('?')).includes('Bcc'));
+    assert.deepEqual(parseMailto(href), { to: 'privacy@spokeo.com', ...e });
+    const q = href.split('?').slice(1).join('?');
+    assert.deepEqual(q.split('&').map((p) => p.split('=')[0]), ['subject', 'body']);
+    assert.ok(!/[ \r\n#?]/.test(q), 'everything inside is percent-encoded');
   });
 
-  it('strips line breaks from fields so nothing can inject extra lines or headers', () => {
-    const e = O.buildEmail({ ...input, name: 'Avery\r\nBcc: x@example.com' });
-    assert.match(e.body, /My name is Avery Bcc: x@example\.com\./);
-    assert.ok(!O.mailtoHref(e).slice(0, O.mailtoHref(e).indexOf('?')).includes('Bcc'));
+  it('validates the optional URL (http/https only) and lengths', () => {
+    assert.deepEqual(O.validateDraft({}), {});
+    assert.deepEqual(O.validateDraft({ name: 'Avery', url: 'https://example.com/x', ref: 'T-1' }), {});
+    for (const bad of ['javascript:alert(1)', 'example', 'ftp://example.com/x', 'data:text/html,x']) assert.ok(O.validateDraft({ url: bad }).url, bad);
+    assert.ok(O.validateDraft({ name: 'N'.repeat(101) }).name);
+    assert.ok(O.validateDraft({ ref: 'R'.repeat(101) }).ref);
   });
 
-  it('validates name, reply address and an optional listing URL', () => {
-    assert.deepEqual(Object.keys(O.validate({ name: 'Avery', reply: 'a@example.com' })), []);
-    assert.deepEqual(Object.keys(O.validate({ name: 'Avery', reply: 'a@example.com', url: 'https://example.com/x' })), []);
-    const e = O.validate({ name: ' ', reply: 'not-an-email', url: 'example' });
-    assert.deepEqual(Object.keys(e).sort(), ['name', 'reply', 'url']);
-    assert.ok(O.validate({ name: 'Avery', reply: '' }).reply);
-    assert.ok(O.validate({ name: 'Avery', reply: 'a@example.com', url: 'javascript:alert(1)' }).url);
+  it('keeps the mailto link short at the field limits', () => {
+    const e = O.buildRequestEmail({ type: 'follow-up', orgName: 'BeenVerified', name: 'N'.repeat(100), url: 'https://example.com/' + 'p'.repeat(280), ref: 'R'.repeat(100) });
+    assert.ok(O.mailtoHref('privacy@beenverified.com', e).length < 2000);
   });
 
   it('makes no network calls and stores nothing', () => {
-    assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|document\.cookie|\.submit\(|new Image/.test(SRC));
+    assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|document\.cookie|\.submit\(|new Image|history\.(?:push|replace)State|location\.(?:href|search|hash)\s*=/.test(SRC));
+    assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(SRC), 'text only, never raw HTML');
   });
 });
 
@@ -115,140 +129,205 @@ describe('/opt-out page', () => {
   before(async () => (s = await startServer()));
   after(() => s.close());
 
-  it('renders the explainer, the builder form, the site list and the privacy line', async () => {
+  it('SEO: title, description, canonical alternates; breadcrumb; H1 and the approved opening', async () => {
     const { status, text } = await get(s.base, '/opt-out');
     assert.equal(status, 200);
-    assert.match(text, /<h1>Opt out of people-search sites<\/h1>/);
-    for (const id of ['what', 'limits', 'builder', 'sites', 'optout-app', 'site-list']) assert.ok(text.includes(`id="${id}"`), id);
-    assert.match(text, /does not delete the public records underneath/);
-    assert.match(text, /Check again every few months/);
-    assert.match(text, /That is their process, not ours/);
-    assert.match(text, /Use a secondary email address/);
-    assert.ok(text.includes(`<a href="${DROP_URL}">Delete Request and Opt-out Platform (DROP)</a>`));
-    assert.ok(text.includes(OPT_OUT_PRIVACY_LINE.replace('’', '’')));
-    for (const id of ['o-name', 'o-site', 'o-url', 'o-reply', 'o-build', 'o-open']) assert.ok(text.includes(`id="${id}"`), id);
-    assert.ok(text.includes('<label for="o-name">Your full name</label>'));
-    assert.ok(text.includes('<label for="o-reply">The email address you want the reply sent to</label>'));
-    for (const site of OPT_OUT_SITES) {
-      assert.ok(text.includes(`<li id="site-${site.id}"><h3>${site.name}</h3>`), site.id);
-      assert.ok(text.includes(`<option value="${site.id}"`), site.id);
-    }
-    assert.match(text, /Also covers TruthFinder, Instant Checkmate, Intelius, USSearch\./);
+    assert.ok(text.includes(`<title>${OPTOUT_TITLE.replace('&', '&amp;')} | Spam Patterns</title>`));
+    assert.equal(OPTOUT_TITLE, 'Personal Data Removal & Data Broker Opt-Out Guide');
+    assert.ok(text.includes(`<meta name="description" content="${OPTOUT_DESCRIPTION}">`));
+    for (const hl of ['en', 'es', 'vi', 'x-default']) assert.match(text, new RegExp(`<link rel="alternate" hreflang="${hl}" href="https://spampatterns\\.com/opt-out`));
+    assert.ok(text.includes('<nav class="breadcrumb eyebrow" aria-label="Breadcrumb"><ol><li>Privacy resources</li><li aria-current="page">Opt-out directory</li></ol></nav>'));
+    assert.ok(text.includes('<h1>Personal Data Removal &amp; Opt-Out Center</h1>'));
+    assert.match(text, /Reduce your exposure to spam, unwanted marketing, identity theft and online tracking\./);
+    assert.match(text, /cannot guarantee that unwanted messages will stop/);
+    assert.match(text, /No Spam Patterns account required\./);
+    assert.ok(!/independent resource/i.test(text), 'independence claim held back until the owner confirms commercial relationships');
   });
 
-  it('never posts what the visitor types: no <form>, no form fields with names, no inline script', async () => {
+  it('sections in the UX-review order (directory first, then progress, then guidance), with jump links to each in page order', async () => {
+    const { text } = await get(s.base, '/opt-out');
+    const order = ['directory', 'progress', 'safety', 'quick-start', 'drop', 'builder', 'ai', 'start', 'ai-history', 'ask-deleted', 'exposed', 'keep-off', 'glossary', 'methodology', 'further'];
+    let at = 0;
+    for (const id of order) {
+      const i = text.indexOf(`<h2 id="${id}">`);
+      assert.ok(i > at, `${id} after the previous section`);
+      at = i;
+    }
+    const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'));
+    assert.ok(main.indexOf('<h2 ') === main.indexOf('<h2 id="directory">'), 'the directory is the first section');
+    const jump = /<nav class="jump" aria-label="On this page"><ul>([\s\S]*?)<\/ul><\/nav>/.exec(text)![1]!;
+    const jumpIds = [...jump.matchAll(/href="#([\w-]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(jumpIds, ['directory', 'progress', 'safety', 'quick-start', 'drop', 'builder', 'ai', 'start', 'keep-off', 'glossary', 'methodology']);
+    for (const id of jumpIds) assert.ok(text.includes(`<h2 id="${id}">`), `jump target #${id} exists`);
+    assert.ok(text.includes('<div class="tools-grid" id="tools">'), 'generators share one grid');
+  });
+
+  it('search first: organization or brand search and location lead; the other filters and the sort are under More filters; official links come before guidance and progress', async () => {
+    const { text } = await get(s.base, '/opt-out');
+    const at = (s2: string) => {
+      const i = text.indexOf(s2);
+      assert.ok(i > 0, s2);
+      return i;
+    };
+    assert.match(text, /<label for="dir-q">Organization or brand<\/label>/);
+    const more = text.slice(at('<details class="dir-more" id="dir-more">'), text.indexOf('</details>', at('<details class="dir-more" id="dir-more">')));
+    for (const id of ['dir-cat', 'dir-type', 'dir-status', 'dir-cost', 'dir-prog', 'dir-sort']) assert.ok(more.includes(`id="${id}"`), `${id} under More filters`);
+    for (const id of ['dir-q', 'dir-jur']) assert.ok(!more.includes(`id="${id}"`), `${id} is not hidden`);
+    assert.ok(at('id="dir-q"') < at('id="dir-jur"') && at('id="dir-jur"') < at('id="dir-more"'), 'search, then location, then More filters');
+    // Official links (the directory rows) before the guidance and the progress tracker.
+    assert.ok(at('id="dir-body"') < at('<h2 id="progress">'), 'results before progress');
+    assert.ok(at('<h2 id="progress">') < at('<h2 id="safety">'), 'progress before guidance');
+    assert.ok(at('id="dir-body"') < at('<h2 id="quick-start">'));
+    // Safety guidance stays beside the links, and points at the full section.
+    const tools = text.slice(at('id="dir-tools"'), at('id="dir-body"'));
+    assert.match(tools, /Every link goes to the organization’s own page/);
+    assert.match(tools, /cannot guarantee that unwanted messages will stop/);
+    assert.match(tools, /<a href="#safety">What to do first<\/a>/);
+    // The progress section now points up at the directory.
+    assert.match(text, /Set a status on any row of the directory above\./);
+  });
+
+  it('no-results state offers "Clear filters and keep search" beside the full reset, in every language', async () => {
+    const want = { en: 'Clear filters and keep search', es: 'Quitar filtros y mantener la búsqueda', vi: 'Bỏ bộ lọc, giữ từ khóa tìm kiếm' };
+    for (const [lang, label] of Object.entries(want)) {
+      const { text } = await get(s.base, `/opt-out${lang === 'en' ? '' : `?lang=${lang}`}`);
+      const empty = text.slice(text.indexOf('<div id="dir-empty"'), text.indexOf('</div>', text.indexOf('<div id="dir-empty"')));
+      assert.ok(empty.includes(`<button class="btn btn-primary" type="button" id="dir-empty-keep">${label}</button>`), lang);
+      assert.ok(empty.includes('id="dir-empty-reset"'), `${lang}: full reset kept`);
+      const msgs = JSON.parse(/<div id="optout-msgs" hidden data-msgs="([^"]*)"/.exec(text)![1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+      assert.ok(msgs['More filters ({n} in use)'].includes('{n}'), `${lang}: in-use label`);
+    }
+  });
+
+  it('immediate response: no STOP to unknown senders, 7726, and the verified FTC, FCC and IdentityTheft.gov links', async () => {
+    const { text } = await get(s.base, '/opt-out');
+    const sec = text.slice(text.indexOf('<h2 id="safety">'), text.indexOf('<h2 id="quick-start">'));
+    assert.match(sec, /Do not reply STOP to a message you do not recognize\./);
+    assert.match(sec, /reply STOP if you are sure the message really comes from that company/);
+    assert.match(sec, /Forward it to 7726 \(SPAM\)/);
+    for (const u of ['https://reportfraud.ftc.gov/', 'https://consumercomplaints.fcc.gov/', 'https://www.identitytheft.gov/']) assert.ok(sec.includes(`href="${u}" rel="noopener noreferrer"`), u);
+    assert.ok(sec.includes('<a href="/report">Report it here</a>'));
+  });
+
+  it('quick start and credit freezes: the three bureaus, and freezes do not stop spam', async () => {
+    const { text } = await get(s.base, '/opt-out');
+    const qs = text.slice(text.indexOf('<h2 id="quick-start">'), text.indexOf('<h2 id="drop">'));
+    assert.equal(qs.match(/<li>/g)?.length, 6);
+    assert.match(qs, /Equifax, Experian and TransUnion/);
+    assert.match(qs, /it does not stop spam/);
+    assert.ok(qs.includes('href="https://myactivity.google.com/results-about-you"'));
+  });
+
+  it('DROP callout: residents only, verified timing that is not a deletion deadline, status meanings, portal link', async () => {
+    const { text } = await get(s.base, '/opt-out');
+    const sec = text.slice(text.indexOf('<h2 id="drop">'), text.indexOf('</section>', text.indexOf('<h2 id="drop">')));
+    assert.match(sec, /California residents only/);
+    assert.match(sec, /not available to people who live elsewhere/);
+    assert.match(sec, /since August 1, 2026, registered data brokers must process DROP requests at least once every 45 days, and have up to 90 days to report a status\. That is a schedule for checking, not a deadline for deletion\./);
+    assert.match(sec, /Only Deleted means data was deleted\./);
+    assert.ok(sec.includes('href="https://consumer.drop.privacy.ca.gov/" rel="noopener noreferrer"'));
+    assert.ok(sec.includes('href="https://privacy.ca.gov/drop/how-drop-works/"'));
+  });
+
+  it('methodology: statuses and counts, review dates, storage, outdated-link reporting without personal details', async () => {
+    const { text } = await get(s.base, '/opt-out');
+    const sec = text.slice(text.indexOf('<h2 id="methodology">'), text.indexOf('<h2 id="further">'));
+    for (const s2 of ['Verified', 'Source-confirmed', 'Restricted', 'Needs review', 'Discontinued', 'Pending review']) assert.ok(sec.includes(`>${s2}</span>`), s2);
+    assert.match(sec, /A page that loads is not proof the instructions are right/);
+    assert.match(sec, new RegExp(`directory version ${DATASET.dataset_version.replace(/\./g, '\\.')}`));
+    assert.match(sec, /Please do not include any personal details\./);
+    assert.match(sec, /never stored or sent/);
+  });
+
+  it('no form, no named fields, no inline script, style or handlers, no cookies; only same-site scripts', async () => {
     const { text, headers } = await get(s.base, '/opt-out');
     const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'));
-    assert.ok(!/<form\b/i.test(main), 'no form element, so nothing can be submitted');
-    assert.ok(!/<(input|select|textarea)\b[^>]*\bname=/i.test(main), 'no named fields');
+    assert.ok(!/<form\b/i.test(main), 'nothing can be submitted');
+    assert.ok(!/<(input|select|textarea)\b[^>]*\bname=(?!"ai-mode")/i.test(main), 'no named fields (except the mode radio group)');
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(text), 'no inline script');
-    assert.deepEqual([...text.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), ['/static/js/lang.js', '/static/js/pwa.js', '/static/js/optout.js']);
+    assert.ok(!/\son[a-z]+="/i.test(text), 'no inline handlers');
+    assert.ok(!/\sstyle="/i.test(text) && !/<style\b/i.test(text), 'no inline style');
+    assert.deepEqual([...text.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), ['/static/js/theme.js', '/static/js/lang.js', '/static/js/pwa.js', '/static/js/directory.js', '/static/js/optout.js', '/static/js/tracker.js']);
     assert.equal(headers.get('set-cookie'), null);
-    const js = await get(s.base, '/static/js/optout.js');
-    assert.equal(js.status, 200);
-    assert.match(js.headers.get('content-type') ?? '', /text\/javascript/);
+    for (const f of ['directory.js', 'optout.js', 'tracker.js']) assert.equal((await get(s.base, `/static/js/${f}`)).status, 200, f);
   });
 
-  it('a site with a published email gets a mailto option; a form-only site gets its form link and no mailto', async () => {
-    const { text } = await get(s.base, '/opt-out');
-    const opt = (id: string) => new RegExp(`<option value="${id}"[^>]*>`).exec(text)![0];
-    assert.match(opt(withEmail.id), new RegExp(`data-email="${withEmail.email}"`));
-    assert.ok(!/data-email=/.test(opt(formOnly.id)), 'form-only option has no email');
-    assert.ok(opt(formOnly.id).includes(`data-form="${formOnly.form}"`));
-    const item = text.slice(text.indexOf(`<li id="site-${formOnly.id}">`), text.indexOf('</li>', text.indexOf(`<li id="site-${formOnly.id}">`)));
-    assert.ok(item.includes(`<a href="${formOnly.form}">`), item);
-    assert.ok(!/mailto:/.test(item), 'no mailto for a form-only site');
-    assert.ok(!text.includes('privacy@whitepages.com'), 'unverified address is not published');
-  });
-
-  it('every listed site has a verified route, and only those external links appear', async () => {
-    for (const site of OPT_OUT_SITES) {
-      assert.ok(site.email || site.form, site.id);
-      if (site.form) assert.match(site.form, /^https:\/\//);
-      if (site.email) assert.match(site.email, /^[a-z]+@[a-z.]+$/);
-      assert.ok(site.note.length < 200, site.id);
-    }
+  it('links only to checked destinations; external links carry noopener noreferrer; backlog names are never linked', async () => {
     const { text } = await get(s.base, '/opt-out');
     const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'));
-    const external = [...main.matchAll(/href="(https?:[^"]+)"/g)].map((m) => m[1]!);
     const allowed = new Set([
-      DROP_URL,
-      ...OPT_OUT_SITES.flatMap((x) => (x.form ? [x.form] : [])),
-      ...OTHER_OPT_OUTS.map((o) => o.url),
-      ...[...GOOGLE_OPT_OUTS, ...MORE_OPT_OUTS, ...MORE_BROKERS, ...WORK_BROKERS, ...KEEP_OFF].flatMap((e) => e.links.map((l) => l.url)),
+      ...ENTRIES.flatMap((e) => [e.official_url, ...e.more_links.map((l) => l.url), ...e.source_urls].filter(Boolean) as string[]),
+      ...DATASET.resources.flatMap((r) => r.links.map((l) => l.url)),
+      ...DATASET.official_links.map((o) => o.url),
+      'https://myactivity.google.com/results-about-you',
+      'https://github.com/reseed-ops/spam-patterns/issues',
     ]);
-    for (const h of external) assert.ok(allowed.has(h), h);
-    // Not listed as live routes: sites whose opt-out pages could not be checked.
-    assert.ok(!/href="[^"]*(radaris|veripages|truepeoplesearch|fastpeoplesearch)/i.test(main));
-  });
-
-  it('heading reads "The limits of opting out"; the "honest limits" wording is gone (page and description)', async () => {
-    const { text } = await get(s.base, '/opt-out');
-    assert.ok(text.includes('<h2 id="limits">The limits of opting out</h2>'));
-    assert.ok(!/honest limits/i.test(text), 'no "honest limits" anywhere on the page, including the meta description');
-    assert.match(text, /<meta name="description" content="[^"]*and the limits of opting out\."/);
-    const junk = (await get(s.base, '/junk-mail')).text;
-    assert.ok(junk.includes('<h2 id="limits">The limits of opting out</h2>'));
-    assert.ok(!/honest limits/i.test(junk));
-  });
-
-  it('renders "Other opt-outs" below the site list with each verified entry and its exact link', async () => {
-    const { text } = await get(s.base, '/opt-out');
-    const at = text.indexOf('<h2 id="other">Other opt-outs</h2>');
-    assert.ok(at > text.indexOf('id="site-list"') && at > text.indexOf('id="builder"'), 'after the builder and the site list');
-    const section = text.slice(at, text.indexOf('</ul>', at));
-    assert.deepEqual(OTHER_OPT_OUTS.map((o) => o.id), ['donotcall', 'dmachoice', 'valpak', 'nai']);
-    // The exact URLs that answered 200 to curl when checked; changing one means re-checking it.
-    assert.deepEqual(OTHER_OPT_OUTS.map((o) => o.url), [
-      'https://www.donotcall.gov/register.html',
-      'https://www.dmachoice.org/register.php',
-      'https://www.valpak.com/remove-address',
-      'https://thenai.org/how-to-opt-out/',
-    ]);
-    for (const o of OTHER_OPT_OUTS) {
-      assert.ok(section.includes(`<li id="other-${o.id}"><h3>${o.name}</h3>`), o.id);
-      assert.ok(section.includes(`<a href="${o.url}">${o.urlLabel}</a>`), o.id);
-      assert.ok(o.note.length < 260 && o.stops.length < 80, o.id);
+    const anchors = [...main.matchAll(/<a\s([^>]*)>/g)].map((m) => m[1]!);
+    let external = 0;
+    for (const a of anchors) {
+      const href = /href="([^"]*)"/.exec(a)![1]!;
+      if (/^https?:/.test(href)) {
+        external++;
+        assert.ok(allowed.has(href.replace(/&amp;/g, '&')), href);
+        assert.match(a, /rel="noopener noreferrer"/, href);
+      } else assert.match(href, /^(\/|#|mailto:[A-Za-z0-9._%+-]+@[a-z0-9.-]+$|tel:\d+$)/i, href);
+      if (/target="_blank"/.test(a)) assert.match(a, /rel="noopener noreferrer"/);
     }
-    assert.ok(section.includes('<a href="tel:18883821222" class="nowrap">1-888-382-1222</a>'));
-    assert.match(section, /charities, political groups, debt collectors and surveys may still call/);
-    assert.match(section, /\$8 fee online \(\$9 by mail\) for a 10-year registration/);
-    // Unverified routes are not linked anywhere on the page.
-    assert.ok(!/href="[^"]*(optoutprescreen|aboutads\.info|youradchoices|moneymailer|valassis|redplum)/i.test(text));
-    // Not email routes: the builder dropdown is unchanged.
-    for (const o of OTHER_OPT_OUTS) assert.ok(!text.includes(`<option value="${o.id}"`), o.id);
-    assert.equal(text.match(/<option value=/g)?.length, OPT_OUT_SITES.length);
+    assert.ok(external > 60);
+    // Unverified candidates and blocked sites are named only, never linked.
+    const hosts = [...main.matchAll(/href="https?:\/\/([^/"]+)/g)].map((m) => m[1]!.toLowerCase());
+    const blocked = /(?:^|\.)(truepeoplesearch|fastpeoplesearch|familytreenow|usphonebook|zabasearch|radaris|nuwber|peoplefinders|peekyou|aboutads|youradchoices|facebook|instagram|twitter|x|neustar|liveramp|epsilon|data-axle|dataaxle|corelogic|verisk|lotame|inmarket|id5|smartbackgroundchecks|clustrmaps|searchpeoplefree|cyberbackgroundchecks|moneymailer|valassis|redplum|roku|lg|bing)\.[a-z.]+$/;
+    for (const h of hosts) assert.ok(!blocked.test(h), h);
+    assert.ok(main.includes('TruePeopleSearch'), 'named in "Not listed yet"');
   });
 
-  it('is in the sitemap, in SITEMAP_PATHS (so /stats counts it) and in the main navigation', async () => {
+  it('email generator: only generator entries, with their own types; web-form-only entries carry no address', async () => {
+    const { text } = await get(s.base, '/opt-out');
+    const select = text.slice(text.indexOf('<select id="e-org">'), text.indexOf('</select>', text.indexOf('<select id="e-org">')));
+    const opts = [...select.matchAll(/<option value="([a-z0-9-]+)"([^>]*)>/g)];
+    assert.deepEqual(opts.map((m) => m[1]), generatorEntries().map((e) => e.id));
+    for (const [, id, attrs] of opts) {
+      const e = ENTRIES.find((x) => x.id === id)!;
+      assert.ok(attrs!.includes(`data-types="${emailTypesFor(e).join(' ')}"`), id!);
+      if (e.email) assert.ok(attrs!.includes(`data-email="${e.email}"`), id!);
+      else assert.ok(!/data-email=/.test(attrs!), `${id}: no invented address`);
+    }
+    assert.match(select, />PeopleConnect \(web form only\)<\/option>/);
+    for (const id of ['e-org', 'e-type', 'e-name', 'e-url', 'e-ref', 'e-copy-subject', 'e-copy-body', 'e-copy-all', 'e-mailto', 'e-clear', 'e-status']) assert.ok(text.includes(`id="${id}"`), id);
+    assert.match(text, /<div id="email-app" hidden>/);
+    for (const id of ['e-name', 'e-url', 'e-ref']) assert.match(text, new RegExp(`<input id="${id}" type="text"[^>]*autocomplete="off"`), id);
+    assert.match(text, /hands the draft to your own email app/);
+    assert.match(text, /Never send ID images, Social Security numbers or other sensitive data by ordinary email or chat/);
+    assert.match(text, /may not match the records a company holds/);
+  });
+
+  it('is in the sitemap and the counter, under the "Opt out & resources" tab', async () => {
     assert.ok((SITEMAP_PATHS as readonly string[]).includes('/opt-out'));
     assert.ok(SITEMAP_XML.includes('<loc>https://spampatterns.com/opt-out</loc>'));
-    assert.ok((await get(s.base, '/sitemap.xml')).text.includes('<loc>https://spampatterns.com/opt-out</loc>'));
-    for (const p of ['/', '/patterns', '/junk-mail']) {
-      const { text } = await get(s.base, p);
-      assert.ok(text.includes('<a href="/opt-out">Opt out</a><a href="/data">Data</a></nav>'), p);
-    }
     const { text } = await get(s.base, '/opt-out');
-    assert.equal(text.match(/<a href="\/opt-out" aria-current="page">Opt out<\/a>/g)?.length, 2, 'desktop and mobile nav');
-    const before = (await get(s.base, '/stats')).text;
-    const n0 = (JSON.parse(before) as { pages: Record<string, number> }).pages['/opt-out'] ?? 0;
+    // Selected once in the tab strip and once in the narrow-screen Menu (the same destinations).
+    const tabs = text.slice(text.indexOf('<nav class="nav-tabs"'), text.indexOf('</nav>', text.indexOf('<nav class="nav-tabs"')));
+    const menu = text.slice(text.indexOf('<details class="hd-drop nav-menu">'), text.indexOf('</details>', text.indexOf('<details class="hd-drop nav-menu">')));
+    for (const nav of [tabs, menu]) assert.equal(nav.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 1);
+    assert.equal(text.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 2);
+    const before = JSON.parse((await get(s.base, '/stats')).text) as { pages: Record<string, number> };
     await get(s.base, '/opt-out');
     const after = JSON.parse((await get(s.base, '/stats')).text) as { pages: Record<string, number> };
-    assert.equal(after.pages['/opt-out'], n0 + 1);
+    assert.equal(after.pages['/opt-out'], (before.pages['/opt-out'] ?? 0) + 1);
   });
 });
+
+// ---- Real browser: generator behavior and the network/storage audit ----
 
 const PW = process.env.PLAYWRIGHT_CORE || '/tmp/stm-e2e/node_modules/playwright-core';
 const CHROME = process.env.CHROME || join(homedir(), '.cache/ms-playwright/chromium-1254/chrome-linux64/chrome');
 const skip = existsSync(PW) && existsSync(CHROME) ? false : 'needs playwright-core and a Chromium (set PLAYWRIGHT_CORE and CHROME)';
 
-describe('browser: /opt-out builder', { skip }, () => {
+describe('browser: /opt-out email generator', { skip }, () => {
   let s: TestServer;
   let browser: any;
-  const seen: string[] = [];
   before(async () => {
     s = await startServer();
-    s.server.on('request', (req) => seen.push(`${req.method} ${req.url}`));
     const { chromium } = createRequire(import.meta.url)(PW);
     browser = await chromium.launch({ executablePath: CHROME, headless: true });
   });
@@ -257,77 +336,111 @@ describe('browser: /opt-out builder', { skip }, () => {
     await s?.close();
   });
 
+  const SECRET_NAME = 'Zyx Secretname Q';
+  const SECRET_URL = 'https://www.spokeo.com/Zyx-Secretname/p999';
+  const SECRET_REF = 'REF-SECRET-4242';
+
   for (const [label, viewport] of [
-    ['desktop', { width: 1280, height: 900 }],
-    ['phone', { width: 375, height: 740 }],
+    ['desktop', { width: 1440, height: 900 }],
+    ['phone', { width: 390, height: 844 }],
   ] as const) {
-    it(`builds the email, sets the mailto and shows form-only links (${label})`, async () => {
+    it(`builds every type, handles form-only entries, copies and clears; drafts never leave the browser (${label})`, async () => {
       const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: s.base });
       const page = await context.newPage();
       const problems: string[] = [];
-      // The worker is blocked so it cannot add its own requests to `seen`; that block's own notice is expected.
       page.on('console', (m: any) => {
         if ((m.type() === 'error' || m.type() === 'warning') && !/Service Worker registration blocked by Playwright/.test(m.text())) problems.push(m.text());
       });
       page.on('pageerror', (e: Error) => problems.push(e.message));
+      // Every request the page makes, anywhere, with its URL and body.
+      const requests: string[] = [];
+      page.on('request', (r: any) => requests.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
       await page.goto(s.base + '/opt-out');
-      await page.waitForSelector('#optout-app:not([hidden])');
-      seen.length = 0;
+      await page.waitForSelector('#email-app:not([hidden])');
+      requests.length = 0;
 
-      // Validation first.
-      await page.click('#o-build');
-      assert.equal(await page.isVisible('#e-o-name'), true);
-      assert.equal(await page.isVisible('#o-email'), false);
+      assert.equal(await page.isVisible('#e-out'), false, 'nothing until an organization is chosen');
+      await page.selectOption('#e-org', 'spokeo');
+      // Spokeo takes suppression (and follow-ups) only.
+      const enabled = await page.$$eval('#e-type option', (os: any[]) => os.filter((o) => !o.disabled).map((o) => o.value));
+      assert.deepEqual(enabled, ['suppression', 'follow-up']);
+      await page.fill('#e-name', SECRET_NAME);
+      await page.fill('#e-url', SECRET_URL);
+      assert.equal(await page.textContent('#e-subject'), 'Personal information removal request');
+      assert.match((await page.textContent('#e-body'))!, new RegExp(`Relevant listing: ${SECRET_URL.replace(/[.\/]/g, '\\$&')}`));
+      assert.equal(await page.textContent('#e-to'), 'privacy@spokeo.com');
+      const href: string = await page.getAttribute('#e-mailto', 'href');
+      assert.equal(parseMailto(href).to, 'privacy@spokeo.com');
+      assert.match(parseMailto(href).body, new RegExp(SECRET_NAME));
+      assert.equal(await page.isVisible('#e-mailto-note'), true, 'says plainly the draft opens the email app');
 
-      await page.selectOption('#o-site', withEmail.id);
-      await page.fill('#o-name', 'Avery Example');
-      await page.fill('#o-url', 'https://www.spokeo.com/Avery-Example/p1');
-      await page.fill('#o-reply', 'avery@example.com');
-      await page.click('#o-build');
-      assert.equal(await page.isVisible('#o-email'), true);
-      assert.equal(await page.textContent('#o-to'), withEmail.email);
-      assert.equal(await page.textContent('#o-subject'), 'Request to suppress/remove my personal information');
-      assert.match((await page.textContent('#o-body'))!, /My listing: https:\/\/www\.spokeo\.com\/Avery-Example\/p1/);
-      const href: string = await page.getAttribute('#o-open', 'href');
-      const parsed = parseMailto(href);
-      assert.equal(parsed.to, withEmail.email);
-      assert.match(parsed.body, /Avery Example/);
-      assert.equal(await page.textContent('#o-open'), 'Open in my email');
+      // A bad URL is flagged and left out of the draft.
+      await page.fill('#e-url', 'javascript:alert(1)');
+      assert.equal(await page.isVisible('#e-e-url'), true);
+      assert.ok(!/javascript:/.test((await page.textContent('#e-body'))!));
+      await page.fill('#e-url', '');
+      assert.ok(!/Relevant listing/.test((await page.textContent('#e-body'))!));
 
-      // Clearing the URL drops the listing line live.
-      await page.fill('#o-url', '');
-      assert.ok(!/listing/i.test((await page.textContent('#o-body'))!));
+      // Follow-up shows the reference field and uses it.
+      await page.selectOption('#e-type', 'follow-up');
+      assert.equal(await page.isVisible('#e-ref'), true);
+      await page.fill('#e-ref', SECRET_REF);
+      assert.equal(await page.textContent('#e-subject'), 'Follow-up on privacy request');
+      assert.match((await page.textContent('#e-body'))!, new RegExp(`Earlier request reference: ${SECRET_REF}`));
 
-      // The button hands the mailto: link to the OS; the page itself stays put.
-      await page.click('#o-open');
-      await page.waitForTimeout(300);
-      assert.ok(page.url().endsWith('/opt-out'), page.url());
-
-      // A form-only site: its form link, no mailto, no build button.
-      await page.selectOption('#o-site', formOnly.id);
-      assert.equal(await page.isVisible('#o-formonly'), true);
-      assert.equal(await page.isVisible('#o-email'), false);
-      assert.equal(await page.isVisible('#o-build'), false);
-      assert.equal(await page.getAttribute('#o-fo-link', 'href'), formOnly.form);
-
-      // The "Other opt-outs" section renders and every entry is visible.
-      await page.locator('#other').scrollIntoViewIfNeeded();
-      assert.equal(await page.isVisible('#other'), true);
-      for (const o of OTHER_OPT_OUTS) assert.equal(await page.isVisible(`#other-${o.id} a[href="${o.url}"]`), true, o.id);
-
-      // The Google and More sections render and every link is visible.
-      for (const [prefix, list] of [['google', GOOGLE_OPT_OUTS], ['more', MORE_OPT_OUTS]] as const) {
-        await page.locator(`#${prefix}`).scrollIntoViewIfNeeded();
-        assert.equal(await page.isVisible(`#${prefix}`), true, prefix);
-        for (const e of list) for (const l of e.links) assert.equal(await page.isVisible(`#${prefix}-${e.id} a[href="${l.url}"]`), true, `${e.id} ${l.url}`);
+      // Every type BeenVerified takes.
+      await page.selectOption('#e-org', 'beenverified');
+      for (const [type, [subject]] of Object.entries(SPEC)) {
+        await page.selectOption('#e-type', type);
+        assert.equal(await page.textContent('#e-subject'), subject, type);
       }
 
-      // No horizontal overflow at this width.
-      const overflow = await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth');
-      assert.ok(overflow <= 0, `horizontal overflow ${overflow}px`);
+      // Web form only: wording plus the official form link, no address and no mailto.
+      await page.selectOption('#e-org', 'peopleconnect');
+      assert.equal(await page.isVisible('#e-mailto'), false);
+      assert.equal(await page.isVisible('#e-formonly'), true);
+      assert.equal(await page.getAttribute('#e-fo-link', 'href'), 'https://suppression.peopleconnect.us/');
+      assert.equal(await page.getAttribute('#e-fo-link', 'rel'), 'noopener noreferrer');
+      assert.ok(!/@/.test((await page.textContent('#e-to'))!), 'no invented address');
 
-      assert.deepEqual(seen, [], 'typing and building made no request to the server');
-      assert.deepEqual(problems, [], 'no console errors or warnings');
+      // Copy with an accessible confirmation.
+      await page.click('#e-copy-body');
+      await page.waitForFunction(() => ((globalThis as any).document.getElementById('e-status')!.textContent ?? '').length > 0);
+      assert.equal(await page.textContent('#e-status'), 'Copied the email body.');
+      assert.match(await page.evaluate('navigator.clipboard.readText()'), /Hello PeopleConnect Privacy Team,/);
+      await page.click('#e-copy-all');
+      await page.waitForFunction(() => (globalThis as any).document.getElementById('e-status')!.textContent === 'Copied the subject and body.');
+
+      // HTML typed into a field is shown as text, never parsed.
+      await page.fill('#e-name', '<img src=x onerror="window.__pwned=1">');
+      assert.equal(await page.evaluate('window.__pwned === 1'), false);
+      assert.equal(await page.locator('#e-body img').count(), 0);
+
+      // Clear draft empties every field and the output.
+      await page.click('#e-clear');
+      assert.equal(await page.inputValue('#e-name'), '');
+      assert.equal(await page.inputValue('#e-url'), '');
+      assert.equal(await page.inputValue('#e-ref'), '');
+      assert.equal(await page.isVisible('#e-out'), false);
+      assert.equal(await page.textContent('#e-status'), 'Draft cleared.');
+
+      // The audit: nothing typed went anywhere.
+      await page.fill('#e-name', SECRET_NAME);
+      await page.selectOption('#e-org', 'spokeo');
+      await page.fill('#e-url', SECRET_URL);
+      await page.waitForTimeout(300);
+      for (const r of requests) for (const secret of [SECRET_NAME, 'Secretname', SECRET_REF, 'p999']) assert.ok(!r.includes(secret) && !r.includes(encodeURIComponent(secret)), `leaked in request: ${r}`);
+      assert.deepEqual(requests, [], 'typing and building made no request at all');
+      assert.equal(page.url(), s.base + '/opt-out', 'nothing in the page URL');
+      const storage: string = await page.evaluate('JSON.stringify([Object.assign({}, localStorage), Object.assign({}, sessionStorage), document.cookie])');
+      for (const secret of ['Secretname', SECRET_REF, 'p999']) assert.ok(!storage.includes(secret), `stored: ${storage}`);
+      const dbs: string = await page.evaluate("indexedDB.databases ? indexedDB.databases().then((d) => JSON.stringify(d)) : '[]'");
+      assert.equal(dbs, '[]', 'no IndexedDB');
+
+      const overflow: number = await page.evaluate('document.documentElement.scrollWidth - window.innerWidth');
+      assert.ok(overflow <= 0, `horizontal overflow ${overflow}px`);
+      assert.deepEqual(problems, []);
       await context.close();
     });
   }

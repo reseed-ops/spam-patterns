@@ -12,8 +12,8 @@ function footerOf(html: string): string {
   return html.slice(html.indexOf('<nav aria-label="Footer">'), html.indexOf('</footer>'));
 }
 function mainNavsOf(html: string): string {
-  // The header minus any language switcher (now in the footer), whose flags link to this page.
-  return html.slice(html.indexOf('<header'), html.indexOf('</header>')).replace(/<nav class="lang-switch"[\s\S]*?<\/nav>/, '');
+  // The header minus its language menu, whose ?lang= links point at this page.
+  return html.slice(html.indexOf('<header'), html.indexOf('</header>')).replace(/<details class="hd-drop lang-menu">[\s\S]*?<\/details>/, '');
 }
 
 describe('/scams guide', () => {
@@ -63,10 +63,10 @@ describe('/scams guide', () => {
     for (const h of hrefs.filter((h) => h.startsWith('/'))) assert.equal((await get(s.base, h.split('#')[0]!)).status, 200, h);
   });
 
-  it('has no inline script and loads no page script beyond pwa.js', async () => {
+  it('has no inline script and loads no page script beyond theme.js, lang.js and pwa.js', async () => {
     const { text } = await get(s.base, '/scams');
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(text), 'inline script');
-    assert.deepEqual([...text.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), ['/static/js/lang.js', '/static/js/pwa.js']);
+    assert.deepEqual([...text.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), ['/static/js/theme.js', '/static/js/lang.js', '/static/js/pwa.js']);
   });
 
   it('sets no cookie', async () => {

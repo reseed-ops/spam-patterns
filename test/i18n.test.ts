@@ -154,7 +154,16 @@ describe('i18n pages', () => {
         const url = lang ? `${path}${path.includes('?') ? '&' : '?'}lang=${lang}` : path;
         const { text } = await get(s.base, url);
         const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));
-        assert.ok(!header.includes('lang-switch') && !header.includes('hreflang='), `${url}: no flags in the header`);
+        assert.ok(!header.includes('lang-switch') && !header.includes('<svg viewBox="0 0 30 20"'), `${url}: no flags in the header`);
+        // The header's language menu names each language in that language, as plain ?lang= links.
+        const menu = /<details class="hd-drop lang-menu"><summary class="hd-ctl">([\s\S]*?)<\/summary><nav class="hd-pop" aria-label="[^"]+">(.*?)<\/nav><\/details>/.exec(header);
+        assert.ok(menu, `${url}: language menu in the header`);
+        const names = [...menu[2]!.matchAll(/<a href="([^"]*)" hreflang="(\w+)" lang="\w+"(?: aria-current="true")?>([^<]+)<\/a>/g)];
+        assert.deepEqual(names.map((n) => [n[2], n[3]]), [['en', 'English'], ['es', 'Español'], ['vi', 'Tiếng Việt']], `${url}: visible language names`);
+        for (const n of names) assert.match(n[1]!, new RegExp(`(?:\\?|&amp;)lang=${n[2]}$`), `${url}: menu link carries ?lang=`);
+        assert.deepEqual([...menu[2]!.matchAll(/hreflang="(\w+)" lang="\w+" aria-current="true"/g)].map((m) => m[1]), [lang || 'en'], `${url}: one current language`);
+        const curName = { en: 'English', es: 'Español', vi: 'Tiếng Việt' }[(lang || 'en') as 'en' | 'es' | 'vi'];
+        assert.ok(menu[1]!.includes(`<span class="lang-name">${curName}</span>`), `${url}: the closed menu shows the current language`);
         const footer = text.slice(text.indexOf('<footer'), text.indexOf('</footer>'));
         const sw = /<nav class="lang-switch" aria-label="[^"]+">(.*?)<\/nav>/.exec(footer);
         assert.ok(sw, `${url}: switcher in the footer`);
@@ -194,20 +203,19 @@ describe('i18n pages', () => {
   it('?lang=es renders Spanish on the home page and on /opt-out', async () => {
     const home = (await get(s.base, '/?lang=es')).text;
     assert.match(home, /<html lang="es">/);
-    assert.ok(home.includes('<h1>Reporte un mensaje de spam para sacar a la luz los guiones compartidos, de forma anónima</h1>'));
+    assert.ok(home.includes('<h1>Reportes de spam y guiones que se repiten</h1>'));
     assert.ok(home.includes('>Reportar un mensaje de spam</a>'), 'header button');
     assert.ok(home.includes('<a href="/patterns?lang=es">Patrones</a>'), 'nav keeps ?lang=es');
     const opt = (await get(s.base, '/opt-out?lang=es')).text;
-    assert.ok(opt.includes('<h1>Darse de baja de los sitios de búsqueda de personas</h1>'));
-    assert.ok(opt.includes('>Redactar el correo</h2>'), 'email builder heading');
-    assert.ok(opt.includes('id="o-build">Redactar mi correo</button>'), 'email builder button');
-    assert.ok(!opt.includes('<h1>Opt out of people-search sites</h1>'));
+    assert.ok(opt.includes('<h1>Centro para eliminar datos personales y darse de baja</h1>'));
+    assert.ok(opt.includes('<h2 id="builder">Generador de correos</h2>'), 'email generator heading');
+    assert.ok(!opt.includes('<h1>Personal Data Removal &amp; Opt-Out Center</h1>'));
   });
 
   it('?lang=vi renders Vietnamese on the home page and on /scams', async () => {
     const home = (await get(s.base, '/?lang=vi')).text;
     assert.match(home, /<html lang="vi">/);
-    assert.ok(home.includes('<h1>Báo cáo tin nhắn rác để vạch trần các kịch bản dùng chung, một cách ẩn danh</h1>'));
+    assert.ok(home.includes('<h1>Báo cáo tin rác và kịch bản lặp lại</h1>'));
     const scams = (await get(s.base, '/scams?lang=vi')).text;
     assert.ok(scams.includes('<h1>Các kiểu lừa đảo phổ biến, theo kênh</h1>'));
     assert.ok(scams.includes('Vẫn chỉ vài mánh khóe xuất hiện lặp đi lặp lại'));

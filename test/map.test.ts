@@ -126,10 +126,11 @@ describe('map v2: tile grid', () => {
     assert.match(s, /\.tile-count \{ font: 700 10px[^}]*tabular-nums/);
     assert.equal(12 * 22 + 11 * 2, 286);
     assert.ok(22 + 2 >= 24, 'tile pitch meets the WCAG 2.5.8 24 px spacing rule');
-    // A 360 px phone: 2 x 20 px page padding, 2 x 12 px panel padding (<= 400 px), 2 x 1 px border.
-    assert.match(css, /\.wrap \{ max-width: 1180px; margin: 0 auto; padding: 0 20px; \}/);
-    assert.match(css, /@media \(max-width: 400px\) \{[^\n]*\.panel \{ padding: 12px; \}/);
-    assert.ok(360 - 2 * 20 - 2 * 12 - 2 * 1 >= 286, 'a 360 px phone shows the grid');
+    // A 360 px phone: 2 x 14 px page padding (<= 800 px), 2 x 12 px view padding (<= 400 px), 2 x 1 px card border.
+    assert.match(css, /\.wrap \{ max-width: 1240px; margin: 0 auto; padding: 0 24px; \}/);
+    assert.match(css, /@media \(max-width: 800px\) \{ \.wrap \{ padding: 0 14px; \} \}/);
+    assert.match(css, /@media \(max-width: 400px\) \{[^\n]*\.panel \{ padding: 12px; \} \.view \{ padding: 12px; \}/);
+    assert.ok(360 - 2 * 14 - 2 * 12 - 2 * 1 >= 286, 'a 360 px phone shows the grid');
   });
   it('CSS: middle step at 480 px: 36 px minimum tiles, 3 px gaps, 12/13 px tile type', () => {
     const s = step(480);
@@ -232,7 +233,7 @@ describe('map v2: view modes, order and skip links', () => {
           for (const m of html.matchAll(/href="#([^"]+)"/g)) assert.ok(have.has(m[1]!), `${view} ${JSON.stringify(sel)}: #${m[1]} missing`);
           for (const m of html.matchAll(/href="\/(?:\?[^"#]*)?#([^"]+)"/g)) {
             // Same-page selections land on the detail heading, which exists once something is selected.
-            assert.ok(['detail-h', 'geo-h'].includes(m[1]!), m[1]);
+            assert.ok(['detail-h', 'geo-h'].includes(m[1]!), m[1]!);
           }
           assert.ok(have.has('geo-h'));
         }
@@ -255,11 +256,13 @@ describe('map v2: view modes, order and skip links', () => {
     assert.ok(!/3fr 2fr/.test(css));
   });
   it('the claimed-origin caveat appears once, at the top of the section, in every view and selection', () => {
-    for (const view of ['map', 'table'] as const) {
+    for (const view of ['map', 'table', 'chart'] as const) {
       for (const sel of [{}, { state: 'MD' }, { ac: '410' }]) {
         const html = page(SPARSE, { view, ...sel });
         assert.equal(html.split(CLAIMED_ORIGIN_WARNING).length - 1, 1, `${view} ${JSON.stringify(sel)}`);
-        assert.match(html, /<h2 id="geo-h">Reported sender area codes<\/h2>\n<aside class="geo-warning"/);
+        // Panel head (index, heading, "Claimed origin" tag), then the caveat before the filters and views.
+        assert.match(html, /<h2 id="geo-h"><span class="card-index" aria-hidden="true">02<\/span>Reported sender area codes<\/h2><span class="tag">Claimed origin<\/span><\/div>\n<div class="card-body">\n<aside class="geo-warning"/);
+        assert.ok(html.indexOf('class="geo-warning"') < html.indexOf('class="filters"'));
       }
     }
   });

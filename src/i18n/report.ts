@@ -75,6 +75,15 @@ export const DICT_REPORT: Dict = {
   },
   'Review report': { es: 'Revisar el reporte', vi: 'Xem lại báo cáo' },
   Back: { es: 'Atrás', vi: 'Quay lại' },
+  // beside the preview button (PREVIEW_NOTE_TEXT) and the file button (RECEIPT_NOTE_TEXT)
+  'Your screenshot stays on this device. To prepare the preview, we send the message text and sender number for scrubbing. The report is saved when you choose <strong>File this report</strong>.': {
+    es: 'Su captura de pantalla se queda en este dispositivo. Para preparar la vista previa, enviamos el texto del mensaje y el número del remitente para depurarlos. El reporte se guarda cuando usted elige <strong>Enviar este reporte</strong>.',
+    vi: 'Ảnh chụp màn hình của bạn được giữ trên thiết bị này. Để chuẩn bị bản xem trước, chúng tôi gửi nội dung tin nhắn và số người gửi đi để làm sạch. Báo cáo chỉ được lưu khi bạn chọn <strong>Gửi báo cáo này</strong>.',
+  },
+  'Filing gives you a private receipt code. Keep it to yourself: you can use it to delete the report later.': {
+    es: 'Al enviar el reporte, recibe un código de recibo privado. No lo comparta: puede usarlo para eliminar el reporte más tarde.',
+    vi: 'Khi gửi báo cáo, bạn nhận được một mã biên nhận riêng. Hãy giữ kín mã này: bạn có thể dùng nó để xóa báo cáo sau này.',
+  },
 
   // ---- /report: review ----
   'Review before filing.': { es: 'Revise antes de enviar.', vi: 'Xem lại trước khi gửi.' },
@@ -196,9 +205,10 @@ export const DICT_REPORT: Dict = {
     es: 'Al eliminarlo, el reporte se quita de los conteos y patrones de este sitio y de todas las futuras publicaciones de datos. Las copias que otras personas ya descargaron no se pueden recuperar. <a href="/privacy#deletion">Detalles sobre la eliminación</a>',
     vi: 'Việc xóa sẽ gỡ báo cáo khỏi các số đếm và các mẫu trên trang này, cũng như khỏi mọi lần công bố dữ liệu sau này. Những bản sao người khác đã tải xuống thì không thể thu hồi. <a href="/privacy#deletion">Chi tiết về việc xóa</a>',
   },
-  'Lost your code? We cannot look a report up without it. If a published page harms you, use the <a href="/privacy#contest">private flag form</a> instead.': {
-    es: '¿Perdió su código? No podemos buscar un reporte sin él. Si una página publicada le perjudica, use en su lugar el <a href="/privacy#contest">formulario privado de señalización</a>.',
-    vi: 'Bạn bị mất mã? Chúng tôi không thể tìm báo cáo nếu không có mã. Nếu một trang đã công bố gây hại cho bạn, hãy dùng <a href="/privacy#contest">biểu mẫu gắn cờ riêng tư</a>.',
+  // LOST_CODE_TEXT (pages.ts), on /delete
+  'Lost your code? Support cannot find or delete a report without it, because nothing else links a report to you. What support can do: if a published pattern harms you, flag it with the <a href="/privacy#contest">private flag form</a> or email <a href="mailto:{email}">{email}</a>. The pattern is taken out of public view while it is reviewed, and stays out if the flag is upheld.': {
+    es: '¿Perdió su código? El equipo de soporte no puede encontrar ni eliminar un reporte sin él, porque nada más vincula un reporte con usted. Lo que el soporte sí puede hacer: si un patrón publicado le perjudica, señálelo con el <a href="/privacy#contest">formulario privado de señalización</a> o escriba a <a href="mailto:{email}">{email}</a>. El patrón deja de mostrarse al público mientras se revisa, y sigue oculto si se acepta la señalización.',
+    vi: 'Bạn bị mất mã? Bộ phận hỗ trợ không thể tìm hay xóa báo cáo nếu không có mã, vì không có gì khác liên kết báo cáo với bạn. Điều bộ phận hỗ trợ có thể làm: nếu một mẫu đã công bố gây hại cho bạn, hãy gắn cờ mẫu đó bằng <a href="/privacy#contest">biểu mẫu gắn cờ riêng tư</a> hoặc gửi email đến <a href="mailto:{email}">{email}</a>. Mẫu sẽ bị gỡ khỏi chế độ xem công khai trong lúc được xem xét, và tiếp tục bị gỡ nếu cờ được chấp nhận.',
   },
   'Delete this report?': { es: '¿Eliminar este reporte?', vi: 'Xóa báo cáo này?' },
   'This permanently removes the report linked to the code you entered. It cannot be undone.': {
@@ -224,9 +234,9 @@ export const DICT_REPORT: Dict = {
     vi: 'Trình duyệt này đã lưu mã biên nhận của các báo cáo này trên thiết bị này. Hãy chọn một báo cáo để xóa.',
   },
   'Remove these codes from this device': { es: 'Quitar estos códigos de este dispositivo', vi: 'Xóa các mã này khỏi thiết bị' },
-  'This does <strong>not</strong> delete any report. It only erases the saved codes from this browser. Afterwards, deleting one of these reports needs its receipt code, or an email to <a href="mailto:{email}">{email}</a>.': {
-    es: 'Esto <strong>no</strong> elimina ningún reporte. Solo borra los códigos guardados en este navegador. Después, para eliminar uno de estos reportes necesitará su código de recibo, o enviar un correo a <a href="mailto:{email}">{email}</a>.',
-    vi: 'Thao tác này <strong>không</strong> xóa báo cáo nào. Nó chỉ xóa các mã đã lưu khỏi trình duyệt này. Sau đó, muốn xóa một trong các báo cáo này, bạn cần mã biên nhận của báo cáo đó, hoặc gửi email đến <a href="mailto:{email}">{email}</a>.',
+  'This does <strong>not</strong> delete any report. It only erases the saved codes from this browser. Afterwards, deleting one of these reports needs its receipt code, so keep a copy first if you may want to delete one later.': {
+    es: 'Esto <strong>no</strong> elimina ningún reporte. Solo borra los códigos guardados en este navegador. Después, para eliminar uno de estos reportes necesitará su código de recibo, así que guarde una copia antes si quizá quiera eliminar alguno más tarde.',
+    vi: 'Thao tác này <strong>không</strong> xóa báo cáo nào. Nó chỉ xóa các mã đã lưu khỏi trình duyệt này. Sau đó, muốn xóa một trong các báo cáo này, bạn cần mã biên nhận của báo cáo đó, vì vậy hãy lưu một bản sao trước nếu sau này bạn có thể muốn xóa.',
   },
 
   // ---- deletion messages (src/filing.ts DELETE_MSG; "invalid" is in core.ts) ----

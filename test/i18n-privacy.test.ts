@@ -7,7 +7,7 @@ import { loadConfig } from '../src/config.ts';
 import { FLAG_REASONS } from '../src/filing.ts';
 import { DICT } from '../src/i18n/index.ts';
 import { MISSES, withLang } from '../src/i18n.ts';
-import { LANGUAGE_PREF_TEXT, offlinePage, privacyPage, projectPage, type PageCtx } from '../src/pages.ts';
+import { FINDINGS_LIST_TEXT, LANGUAGE_PREF_TEXT, offlinePage, privacyPage, projectPage, type PageCtx } from '../src/pages.ts';
 import { TEST_KEY, get, postForm, startServer, type TestServer } from './helpers.ts';
 
 const base = loadConfig({ STM_HMAC_KEY: TEST_KEY });
@@ -72,6 +72,27 @@ describe('i18n: privacy, project, offline variants', () => {
       const tr = withLang(lang, '/privacy', null, () => privacyPage(plain));
       assert.ok(tr.includes(`<p id="language-pref">${DICT[LANGUAGE_PREF_TEXT]![lang]}</p>`), lang);
       assert.match(tr, /stm-lang/);
+    }
+  });
+
+  it('the privacy page mentions the opt-out findings list, right after the language preference, in all three languages', () => {
+    const html = privacyPage(plain);
+    const at = html.indexOf('<p id="language-pref">');
+    const next = html.indexOf('<p', at + 1);
+    assert.ok(at > 0);
+    assert.ok(html.startsWith(`<p id="findings-list">${FINDINGS_LIST_TEXT}</p>`, next));
+    assert.match(FINDINGS_LIST_TEXT, /href="\/opt-out#tracker"/);
+    assert.match(FINDINGS_LIST_TEXT, /local storage/);
+    assert.match(FINDINGS_LIST_TEXT, /Nothing in it is sent to the server/);
+    assert.match(FINDINGS_LIST_TEXT, /no account/);
+    for (const lang of ['es', 'vi'] as const) {
+      const tr = withLang(lang, '/privacy', null, () => privacyPage(plain));
+      const want = DICT[FINDINGS_LIST_TEXT]![lang];
+      assert.ok(want && want !== FINDINGS_LIST_TEXT, lang);
+      assert.match(want, /href="\/opt-out#tracker"/, lang);
+      // Internal links in a translated page carry the language.
+      const rendered = want.replace('href="/opt-out#tracker"', `href="/opt-out?lang=${lang}#tracker"`);
+      assert.ok(tr.includes(`<p id="findings-list">${rendered}</p>`), lang);
     }
   });
 });

@@ -11,15 +11,23 @@ export function esc(v: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-/** Browser UI color (the new logo blue). */
-export const THEME_COLOR = '#356CE9';
+/**
+ * Browser UI color: the midnight-navy header (--navy), so the browser chrome
+ * continues it. /static/js/theme.js switches the meta tag to THEME_COLOR_DARK
+ * in the dark theme; the manifest keeps the light value (one value per app).
+ */
+export const THEME_COLOR = '#152334';
+/** The dark theme's header (--navy in :root[data-theme="dark"]). */
+export const THEME_COLOR_DARK = '#101923';
 /** Page background for the installed app's splash screen (--canvas). */
-export const BACKGROUND_COLOR = '#F8FAFC';
+export const BACKGROUND_COLOR = '#F4F6F8';
 
 /** Optional page-hero band shown above the content (presentation only). */
 export interface PageHero {
-  /** Short uppercase kicker above the title. */
+  /** Short uppercase kicker above the title (left out when empty). */
   kicker: string;
+  /** Breadcrumb trail shown instead of the kicker; the last item is this page. */
+  breadcrumb?: string[];
   /** Page title (becomes the page's h1). */
   title: string;
   /** Already-escaped HTML placed under the title (lead paragraph, dates). */
@@ -67,6 +75,8 @@ export function microdata(node: SchemaNode, itemprop?: string): string {
 
 export interface LayoutOptions {
   title: string;
+  /** Full <title> text when it should not be "{title} · Spam Patterns". */
+  docTitle?: string;
   path: string;
   body: string;
   demo: boolean;
@@ -85,11 +95,17 @@ export const ICON = {
   type: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 10h9M7.5 13.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
 } as const;
 
-const NAV: Array<[string, string]> = [
-  ['/', 'Overview'],
-  ['/patterns', 'Patterns'],
-  ['/opt-out', 'Opt out'],
-  ['/data', 'Data'],
+/**
+ * Main navigation: folder tabs, in this order. Each tab owns its own path,
+ * any path below it (/patterns/<id>), and the extra sections listed here
+ * (the resource guides sit under "Opt out & resources").
+ */
+export const NAV: Array<{ href: string; label: string; also?: string[] }> = [
+  { href: '/', label: 'Overview' },
+  { href: '/patterns', label: 'Patterns' },
+  { href: '/data', label: 'Data' },
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/opt-out', label: 'Opt out & resources', also: ['/junk-mail', '/scams'] },
 ];
 
 const FOOT: Array<[string, string]> = [
@@ -103,10 +119,28 @@ const FOOT: Array<[string, string]> = [
   ['https://reseed.net', 'More Reseed apps'],
 ];
 
-function navLink([href, label]: [string, string], path: string): string {
-  const current = href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
-  return `<a href="${href}"${current ? ' aria-current="page"' : ''}>${esc(t(label))}</a>`;
+/**
+ * Which tab a path belongs to, and how: "page" when the path is the tab's
+ * own page, "location" when it is a page inside that tab's section
+ * (/patterns/<id>, /junk-mail, /scams). Pages outside every section
+ * (/report, /methodology, /project, /delete, errors) select no tab.
+ */
+export function navCurrent(href: string, path: string): 'page' | 'location' | null {
+  const tab = NAV.find((n) => n.href === href);
+  if (!tab) return null;
+  if (path === href) return 'page';
+  if (href !== '/' && path.startsWith(href + '/')) return 'location';
+  if (tab.also?.some((a) => path === a || path.startsWith(a + '/'))) return 'location';
+  return null;
 }
+
+function navLink(n: (typeof NAV)[number], path: string): string {
+  const cur = navCurrent(n.href, path);
+  return `<a href="${n.href}"${cur ? ` aria-current="${cur}"` : ''}>${esc(t(n.label))}</a>`;
+}
+
+/** The logo mark: a bordered square holding a 3 x 3 grid of bars (logo.svg). */
+export const LOGO_IMG = (size: number) => `<img class="logo" src="/static/img/logo.svg" alt="" width="${size}" height="${size}">`;
 
 /**
  * Original, simplified flag drawings. Each sits alone inside a link whose
@@ -124,6 +158,50 @@ export const FLAG_SVG: Record<Lang, string> = {
   // Vietnam: red field, centered yellow five-pointed star.
   vi: `<svg viewBox="0 0 30 20" width="30" height="20" focusable="false"><rect width="30" height="20" fill="#DA251D"/><polygon fill="#FFCD00" points="15,4 16.35,8.14 20.71,8.15 17.19,10.71 18.53,14.85 15,12.3 11.47,14.85 12.81,10.71 9.29,8.15 13.65,8.14"/></svg>`,
 };
+
+/** The theme settings the header control offers, in order (theme.js uses the same values). */
+export const THEME_CHOICES: Array<[string, string]> = [
+  ['system', 'System'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+];
+
+/**
+ * Theme control for the header: System, Light or Dark, labeled in the page
+ * language. The select shows the current setting; /static/js/theme.js sets
+ * its value, applies a change and stores it (System removes the stored
+ * choice). Hidden until theme.js has set data-theme (without scripts the site
+ * stays light).
+ */
+export function themeControl(): string {
+  const opts = THEME_CHOICES.map(([v, l]) => `<option value="${v}"${v === 'system' ? ' selected' : ''}>${esc(t(l))}</option>`).join('');
+  return `<label class="theme-ctl hd-ctl"><span class="visually-hidden">${esc(t('Color theme'))}</span><span class="hd-ico" aria-hidden="true">◐</span><select id="themeSelect" class="theme-select">${opts}</select></label>`;
+}
+
+/**
+ * Header language control: a disclosure whose list names each language in
+ * that language (English, Español, Tiếng Việt). The links are the same
+ * ?lang= links as the footer flags, so it works without scripts.
+ */
+export function langMenu(path: string): string {
+  const cur = currentLang();
+  const links = LANGS.map(
+    (l) => `<a href="${esc(pageUrl(l, path))}" hreflang="${l}" lang="${l}"${l === cur ? ' aria-current="true"' : ''}>${esc(LANG_NAME[l])}</a>`,
+  ).join('');
+  return `<details class="hd-drop lang-menu"><summary class="hd-ctl"><span class="visually-hidden">${esc(t('Language'))}: </span><span class="hd-ico" aria-hidden="true">${GLOBE_SVG}</span><span class="lang-name">${esc(LANG_NAME[cur])}</span><span class="lang-code" aria-hidden="true">${cur.toUpperCase()}</span></summary><nav class="hd-pop" aria-label="${esc(t('Language'))}">${links}</nav></details>`;
+}
+
+/**
+ * Narrow-screen Menu: every main destination in a disclosure. app.css shows
+ * it only where the folder-tab strip is hidden (760px and narrower); the
+ * report button stays in the header beside it.
+ */
+function navMenu(path: string): string {
+  return `<details class="hd-drop nav-menu"><summary class="hd-ctl"><span class="hd-ico" aria-hidden="true">☰</span>${esc(t('Menu'))}</summary><nav class="hd-pop" aria-label="${esc(t('Main (mobile)'))}">${NAV.map((n) => navLink(n, path)).join('')}</nav></details>`;
+}
+
+const GLOBE_SVG =
+  '<svg viewBox="0 0 16 16" width="14" height="14" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 8h13M8 1.5c2 2 2.8 4.2 2.8 6.5S10 12.5 8 14.5M8 1.5C6 3.5 5.2 5.7 5.2 8S6 12.5 8 14.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
 /** This page's URL (request path and query, lang replaced). */
 function pageUrl(lang: Lang | null, path: string): string {
@@ -166,11 +244,12 @@ export function layout(o: LayoutOptions): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>${esc(o.title)} · Spam Patterns</title>
+<title>${esc(o.docTitle ?? `${o.title} · Spam Patterns`)}</title>
 <meta name="description" content="${esc(o.description ?? t('Report spam texts anonymously and see shared script patterns, with privacy built in.'))}">
 ${hreflangLinks(o.path)}
 <meta name="theme-color" content="${THEME_COLOR}">
 <link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/theme.js"></script>
 <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/static/icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
@@ -189,12 +268,17 @@ ${scripts}
 <body>
 <a class="skip" href="#main">${esc(t('Skip to content'))}</a>
 <header class="site-header">
-  <div class="wrap header-row">
-    <a class="wordmark" href="/"><img class="logo" src="/static/img/logo.svg" alt="" width="32" height="32">Spam Patterns</a>
-    <nav class="nav-desktop nav-tabs" aria-label="${esc(t('Main'))}">${nav}</nav>
-    <a class="btn btn-primary btn-report" href="/report">${esc(t('Report a spam text'))}</a>
-    <nav class="nav-mobile nav-tabs" aria-label="${esc(t('Main (mobile)'))}">${nav}</nav>
-  </div>
+  <div class="header-bar"><div class="wrap header-row">
+    <a class="wordmark" href="/">${LOGO_IMG(36)}Spam Patterns</a>
+    <p class="headmeta"><span>${esc(t('Public research / pilot'))}</span></p>
+    ${navMenu(o.path)}
+    <div class="head-actions">
+      ${langMenu(o.path)}
+      ${themeControl()}
+      <a class="btn btn-primary btn-report" href="/report">${esc(t('Report a spam text'))}</a>
+    </div>
+  </div></div>
+  <nav class="nav-tabs" aria-label="${esc(t('Main'))}"><div class="wrap nav-row">${nav}</div></nav>
 </header>
 ${
   o.demo
@@ -205,7 +289,15 @@ ${
 ${
   o.hero
     ? `<div class="page-hero"><div class="wrap"><div class="page-hero-inner">
-<p class="eyebrow">${esc(o.hero.kicker)}</p>
+${
+      o.hero.breadcrumb?.length
+        ? `<nav class="breadcrumb eyebrow" aria-label="${esc(t('Breadcrumb'))}"><ol>${o.hero.breadcrumb
+            .map((b, i, all) => `<li${i === all.length - 1 ? ' aria-current="page"' : ''}>${esc(b)}</li>`)
+            .join('')}</ol></nav>`
+        : o.hero.kicker
+          ? `<p class="eyebrow">${esc(o.hero.kicker)}</p>`
+          : ''
+    }
 <h1>${esc(o.hero.title)}</h1>
 ${o.hero.html ?? ''}
 </div></div></div>
@@ -218,7 +310,7 @@ ${o.body}
 <footer class="site-footer">
   <div class="wrap">
     <div class="footer-grid">
-      <a class="footer-brand" href="/"><img src="/static/img/logo.svg" alt="" width="28" height="28">Spam Patterns</a>
+      <a class="footer-brand" href="/">${LOGO_IMG(28)}Spam Patterns</a>
       <nav aria-label="${esc(t('Footer'))}">${FOOT.map((f) => `<a href="${f[0]}">${esc(t(f[1]))}</a>`).join('')}</nav>
     </div>
     ${langSwitcher(o.path)}

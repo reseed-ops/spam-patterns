@@ -29,7 +29,9 @@ describe('localized illustrations', () => {
   }
 
   it('translated pages load the translated copy; English pages the original', async () => {
-    for (const [path, name] of [['/', 'hero-illustration'], ['/privacy', 'privacy-illustration'], ['/patterns', 'pattern-illustration']] as const) {
+    // The redesigned overview is a data dashboard with no illustration; the others keep theirs.
+    assert.ok(!(await get(s.base, '/')).text.includes('-illustration'), 'no illustration on the overview');
+    for (const [path, name] of [['/privacy', 'privacy-illustration'], ['/patterns', 'pattern-illustration']] as const) {
       assert.ok((await get(s.base, path)).text.includes(`src="/static/img/${name}.svg"`), path);
       for (const lang of ['es', 'vi']) {
         const { text } = await get(s.base, `${path}?lang=${lang}`);

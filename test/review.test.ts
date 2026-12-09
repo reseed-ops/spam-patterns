@@ -51,13 +51,13 @@ describe('review gate over HTTP', () => {
     const id = pendingId(s);
     const v = await publicViews(s, id);
     assert.ok(hidden(v));
-    assert.match(v.home, /<h2 id="scripts-h">Recurring scripts<\/h2>/);
+    assert.match(v.home, /<h2 id="scripts-h"><span class="card-index" aria-hidden="true">01<\/span>Recurring scripts<\/h2><span class="tag">0 published<\/span>/);
     assert.match(v.home, /<strong>No patterns published yet\.<\/strong> File a spam text to help surface the first one\./);
     assert.match(v.home, /When 3 eligible reports match, the pattern goes to a maintainer for review/);
     // The empty state invites a report rather than a click into the empty index.
     const scripts = v.home.slice(v.home.indexOf('id="scripts-h"'), v.home.indexOf('</section>', v.home.indexOf('id="scripts-h"')));
     assert.ok(!scripts.includes('href="/patterns"'));
-    assert.match(scripts, /<a class="btn btn-primary" href="\/report">Report a spam text<\/a>/);
+    assert.match(scripts, /<a href="\/report">Report a spam text<span aria-hidden="true"> →<\/span><\/a>/);
     assert.match(v.list, /No pattern has been published yet\./);
     assert.ok(!v.list.includes('Template match ·'), 'no pattern card, so no count of patterns either');
     assert.match(cli(s, 'pending').out, new RegExp(`${id}  PENDING`));
@@ -67,7 +67,7 @@ describe('review gate over HTTP', () => {
     for (const f of FORMULA_SET.slice(0, 3)) await fileHttp(s, f);
     const home = (await get(s.base, '/?range=all')).text;
     assert.match(home, /<span class="num big">3<\/span> reports filed/);
-    assert.match(home, /<td class="num">1<\/td>/); // the default Table view
+    assert.match(home, /<td class="num"><svg class="bar"[^>]*><rect width="52" height="7"\/><\/svg>1<\/td>/); // the default Table view
     const map = (await get(s.base, '/?range=all&view=map')).text;
     assert.match(map, /3 reports across 1 state/); // 469, 817, 972 are all Texas
   });
