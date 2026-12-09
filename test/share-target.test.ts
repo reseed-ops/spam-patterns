@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { MANIFEST } from '../src/app.ts';
 import { countReports, get, previewAndFile, startServer, type TestServer } from './helpers.ts';
+import { stubGtagIn } from './ga4.ts';
 
 const root = new URL('..', import.meta.url).pathname;
 const read = (p: string) => readFileSync(root + p, 'utf8');
@@ -140,7 +141,8 @@ describe('browser: Android share target handled on the device', { skip }, () => 
     s = await startServer();
     s.server.on('request', (req) => seen.push(`${req.method} ${req.url}`));
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
   });
   after(async () => {
     await browser?.close();

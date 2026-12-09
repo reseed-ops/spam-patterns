@@ -18,6 +18,8 @@ import { SITEMAP_PATHS, SITEMAP_XML } from '../src/app.ts';
 import { DATASET, ENTRIES, emailTypesFor, generatorEntries } from '../src/optout-data.ts';
 import { OPTOUT_DESCRIPTION, OPTOUT_TITLE } from '../src/optout-page.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
+import { withoutGa4 } from './ga4.ts';
+import { stubGtagIn } from './ga4.ts';
 
 interface Email { subject: string; body: string }
 interface Api {
@@ -244,7 +246,7 @@ describe('/opt-out page', () => {
     const main = text.slice(text.indexOf('<main'), text.indexOf('</main>'));
     assert.ok(!/<form\b/i.test(main), 'nothing can be submitted');
     assert.ok(!/<(input|select|textarea)\b[^>]*\bname=(?!"ai-mode")/i.test(main), 'no named fields (except the mode radio group)');
-    assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(text), 'no inline script');
+    assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(withoutGa4(text, '/opt-out')), 'no inline script except the GA4 config');
     assert.ok(!/\son[a-z]+="/i.test(text), 'no inline handlers');
     assert.ok(!/\sstyle="/i.test(text) && !/<style\b/i.test(text), 'no inline style');
     assert.deepEqual([...text.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), ['/static/js/theme.js', '/static/js/lang.js', '/static/js/pwa.js', '/static/js/directory.js', '/static/js/optout.js', '/static/js/tracker.js']);
@@ -329,7 +331,8 @@ describe('browser: /opt-out email generator', { skip }, () => {
   before(async () => {
     s = await startServer();
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
   });
   after(async () => {
     await browser?.close();

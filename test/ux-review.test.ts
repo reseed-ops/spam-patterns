@@ -21,6 +21,7 @@ import { DICT } from '../src/i18n/index.ts';
 import { HERO_WHY_TEXT, LOST_CODE_TEXT, NOT_A_COMPLAINT_TEXT, PREVIEW_NOTE_TEXT, RECEIPT_NOTE_TEXT, VISIT_COUNT_TEXT } from '../src/pages.ts';
 import { PATTERN_THRESHOLD } from '../src/patterns.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
+import { stubGtagIn } from './ga4.ts';
 
 type Lang = 'en' | 'es' | 'vi';
 const LANGS: Lang[] = ['en', 'es', 'vi'];
@@ -148,7 +149,8 @@ describe('browser: header controls (UX review 5 and 7)', { skip }, () => {
     s = await startServer();
     s.server.on('request', (req) => seen.push(`${req.method} ${req.url}`));
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
   });
   after(async () => {
     await browser?.close();
@@ -235,7 +237,9 @@ describe('browser: header controls (UX review 5 and 7)', { skip }, () => {
       // Late icon or manifest loads from the reload are not the theme's doing.
       assert.deepEqual(seen.filter((r) => !/^GET \/(static\/|manifest\.webmanifest|favicon)/.test(r)), [], 'changing the theme makes no request');
       await page.emulateMedia({ colorScheme: other });
-      await page.waitForFunction(`document.documentElement.getAttribute('data-theme') === '${other}'`, null, { timeout: 3000 }).catch(() => {});
+      // Polled with evaluate: waitForFunction(string) needs eval, which the CSP
+      // blocks, so it threw at once and the check below raced the change.
+      for (let i = 0; i < 30 && (await theme()) !== other; i++) await page.waitForTimeout(100);
       assert.equal(await theme(), other, 'live system changes are followed again');
       await page.reload();
       assert.equal(await page.inputValue('#themeSelect'), 'system');

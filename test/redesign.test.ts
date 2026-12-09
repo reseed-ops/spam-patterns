@@ -9,6 +9,7 @@ import { after, before, describe, it } from 'node:test';
 import { MANIFEST } from '../src/app.ts';
 import { BACKGROUND_COLOR, THEME_COLOR } from '../src/html.ts';
 import { get, previewAndFile, startServer, type TestServer } from './helpers.ts';
+import { withoutGa4 } from './ga4.ts';
 
 const PAGES = ['/', '/?view=chart', '/?view=map', '/patterns', '/data', '/privacy', '/opt-out', '/report', '/report/complete', '/methodology', '/junk-mail', '/scams', '/project', '/delete', '/offline', '/no-such-page'];
 
@@ -115,7 +116,7 @@ describe('redesign: CSP-clean markup on every page', () => {
         const { text } = await get(s.base, url);
         assert.ok(!/\sstyle="/i.test(text), `inline style on ${url}`);
         assert.ok(!/<style\b/i.test(text), `<style> on ${url}`);
-        assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(text), `inline script on ${url}`);
+        assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(withoutGa4(text, url)), `inline script other than the GA4 config on ${url}`);
         assert.ok(!/\son[a-z]+="/i.test(text), `inline handler on ${url}`);
         // The language code that used to sit in the header meta is now the narrow-screen label of the language menu.
         assert.match(text, new RegExp(`<span class="lang-code" aria-hidden="true">${(lang || 'en').toUpperCase()}</span>`), url);

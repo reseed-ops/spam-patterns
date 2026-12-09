@@ -11,6 +11,7 @@ import { after, before, describe, it } from 'node:test';
 import { CSP, MANIFEST } from '../src/app.ts';
 import { THEME_COLOR, THEME_COLOR_DARK } from '../src/html.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
+import { GTAG_INLINE_HASH, SCRIPT_SRC, withoutGa4 } from './ga4.ts';
 
 // WCAG 2.2 relative luminance contrast (same formula as test/a11y-contrast.test.ts).
 function lum(hex: string): number {
@@ -245,7 +246,7 @@ describe('theme toggle and initializer on every page', () => {
         const head = text.slice(0, text.indexOf('</head>'));
         assert.ok(head.includes('<link rel="stylesheet" href="/static/css/app.css">\n<script src="/static/js/theme.js"></script>'), `${url}: theme.js right after the stylesheet`);
         assert.ok(head.indexOf('/static/js/theme.js') < head.indexOf('/static/js/lang.js'), url);
-        assert.doesNotMatch(text, /<script(?![^>]*\ssrc=)[^>]*>/i, `${url}: no inline <script>`);
+        assert.doesNotMatch(withoutGa4(text, url), /<script(?![^>]*\ssrc=)[^>]*>/i, `${url}: no inline <script> except the GA4 config`);
         assert.doesNotMatch(text, /\son[a-z]+="/i, `${url}: no inline handlers`);
         const control = `<label class="theme-ctl hd-ctl"><span class="visually-hidden">${L.name}</span><span class="hd-ico" aria-hidden="true">◐</span><select id="themeSelect" class="theme-select"><option value="system" selected>${L.system}</option><option value="light">${L.light}</option><option value="dark">${L.dark}</option></select></label>`;
         assert.ok(text.includes(control), `${url}: translated System / Light / Dark control, System selected before the script runs`);
@@ -255,10 +256,11 @@ describe('theme toggle and initializer on every page', () => {
       }
     });
   }
-  it('the CSP is unchanged: scripts and styles from self only, no inline allowances', async () => {
-    assert.equal(CSP.split('; ').find((d) => d.startsWith('script-src')), "script-src 'self' 'wasm-unsafe-eval'");
+  it('the CSP is unchanged: scripts from self plus only the GA4 tag and its config hash, styles from self only', async () => {
+    assert.equal(CSP.split('; ').find((d) => d.startsWith('script-src')), SCRIPT_SRC);
     assert.equal(CSP.split('; ').find((d) => d.startsWith('style-src')), "style-src 'self'");
-    assert.doesNotMatch(CSP, /unsafe-inline|nonce-|sha256-/);
+    assert.doesNotMatch(CSP, /unsafe-inline|nonce-/);
+    assert.deepEqual(CSP.match(/'sha\d+-[^']*'/g), [`'${GTAG_INLINE_HASH}'`], 'the only hash is the GA4 config script');
     const r = await fetch(s.base + '/static/js/theme.js');
     assert.equal(r.status, 200);
     assert.match(r.headers.get('content-type') ?? '', /text\/javascript/);

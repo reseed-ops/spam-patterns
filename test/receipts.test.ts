@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import vm from 'node:vm';
 import { countReports, get, postForm, postJson, previewAndFile, startServer, type TestServer } from './helpers.ts';
+import { stubGtagIn } from './ga4.ts';
 
 interface Entry { code: string; filedAt: number; deleting?: number }
 interface Api {
@@ -260,7 +261,8 @@ describe('browser: deletion codes kept in localStorage', { skip }, () => {
   before(async () => {
     s = await startServer();
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
   });
   after(async () => {
     await browser?.close();

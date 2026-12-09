@@ -18,6 +18,7 @@ import { ENTRIES } from '../src/optout-data.ts';
 
 const OUTDATED_CONTENT_URL = ENTRIES.find((e) => e.id === 'google-outdated')!.official_url!;
 import { get, startServer, type TestServer } from './helpers.ts';
+import { stubGtagIn } from './ga4.ts';
 
 const SRC = readFileSync(new URL('../public/static/js/tracker.js', import.meta.url), 'utf8');
 const OPTOUT_SRC = readFileSync(new URL('../public/static/js/optout.js', import.meta.url), 'utf8');
@@ -224,7 +225,8 @@ describe('browser: /opt-out findings list', { skip }, () => {
     s = await startServer();
     s.server.on('request', (req) => seen.push(`${req.method} ${req.url}`));
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
   });
   after(async () => {
     await browser?.close();

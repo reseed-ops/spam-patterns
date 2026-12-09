@@ -9,6 +9,7 @@ import { DICTS, DICT, KEEP_ENGLISH } from '../src/i18n/index.ts';
 import { MISSES, localizeLinks, t, withLang } from '../src/i18n.ts';
 import { textOf } from '../src/html.ts';
 import { get, postJson, startServer, type TestServer } from './helpers.ts';
+import { withoutGa4 } from './ga4.ts';
 
 /** Every public HTML page (plus the 404 page). */
 export const PAGES = [
@@ -179,7 +180,8 @@ describe('i18n pages', () => {
           const href = `https://spampatterns.com${p}${hl === 'es' || hl === 'vi' ? `?lang=${hl}` : ''}`;
           assert.ok(text.includes(`<link rel="alternate" hreflang="${hl}" href="${href}">`), `${url}: hreflang ${hl}`);
         }
-        assert.doesNotMatch(text, /<script(?![^>]*\ssrc=)[^>]*>/i, `${url}: no inline <script>`);
+        // The only inline script is the approved GA4 config (see test/ga4.ts).
+        assert.doesNotMatch(withoutGa4(text, url), /<script(?![^>]*\ssrc=)[^>]*>/i, `${url}: no inline <script> except the GA4 config`);
         assert.doesNotMatch(text, /\son[a-z]+="/i, `${url}: no inline event handlers`);
       }
     });

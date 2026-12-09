@@ -6,6 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import { CSP } from '../src/app.ts';
 import { PLACEHOLDER_KEY, loadConfig } from '../src/config.ts';
 import { countReports, get, postJson, previewAndFile, startServer, type TestServer } from './helpers.ts';
+import { APPROVED_CSP, GA4_BLOCK, sourceWithoutGa4, withoutGa4 } from './ga4.ts';
 
 const INPUT = { number: '(214) 555-0101', message: 'Free roof quote for your home this week?', category: 'roofing' };
 const PAGES = ['/', '/report', '/report/complete', '/delete', '/patterns', '/data', '/privacy', '/methodology', '/project', '/junk-mail', '/opt-out', '/scams'];
@@ -128,12 +129,18 @@ describe('web hygiene', () => {
       assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
       assert.equal(r.headers.get('set-cookie'), null, 'no cookies');
     }
-    assert.ok(!/unsafe-inline|unsafe-eval'|\*|https?:/.test(CSP.replace("'wasm-unsafe-eval'", '')), CSP);
+    assert.equal(CSP, APPROVED_CSP);
+    // Outside the two approved GA4 directives, nothing remote, wildcard or unsafe.
+    assert.ok(!/unsafe-inline|unsafe-eval'|\*|https?:|sha\d+-|nonce-/.test(sourceWithoutGa4(CSP).replace("'wasm-unsafe-eval'", '')), CSP);
   });
 
-  it('pages load no third-party scripts, styles, images, fonts or frames, and no inline script', async () => {
+  it('pages load no third-party scripts, styles, images, fonts or frames, and no inline script, except the approved GA4 tag and its config', async () => {
     for (const p of PAGES) {
-      const html = (await get(s.base, p)).text;
+      // withoutGa4 fails unless the exact approved block (gtag.js from
+      // googletagmanager.com plus the hashed config script) is in <head> once;
+      // everything left must be same-origin with no inline script.
+      const html = withoutGa4((await get(s.base, p)).text, p);
+      assert.ok(!html.includes('googletagmanager') && !html.includes('gtag'), `${p}: no second GA4 tag or config`);
       for (const m of html.matchAll(/<(script|link|img|iframe|source|embed|object)\b[^>]*>/gi)) {
         const tag = m[0];
         const url = /(?:src|href)="([^"]*)"/.exec(tag)?.[1] ?? '';
@@ -149,11 +156,18 @@ describe('web hygiene', () => {
     }
   });
 
-  it('no analytics or tracking code anywhere in the shipped source', () => {
+  it('no analytics or tracking code anywhere in the shipped source except the approved GA4 tag G-Y349HX1TB2', () => {
     const root = new URL('..', import.meta.url).pathname;
     const files = walk(join(root, 'src')).concat(walk(join(root, 'public/static/js')), walk(join(root, 'public/static/css')));
     const banned = /google-analytics|googletagmanager|gtag\(|plausible|matomo|segment\.(io|com)|mixpanel|hotjar|facebook\.net|fbq\(|clarity\.ms|sentry|datadog|newrelic|cloudflareinsights|posthog|amplitude/i;
-    for (const f of files) assert.ok(!banned.test(readFileSync(f, 'utf8')), `tracking reference in ${relative(root, f)}`);
+    // Only the exact GA4 block in src/html.ts and the two GA4 CSP directives in src/app.ts are exempt.
+    const exempt = new Set(['src/html.ts', 'src/app.ts']);
+    for (const f of files) {
+      const rel = relative(root, f);
+      const text = readFileSync(f, 'utf8');
+      assert.ok(!banned.test(exempt.has(rel) ? sourceWithoutGa4(text) : text), `tracking reference in ${rel}`);
+    }
+    assert.ok(readFileSync(join(root, 'src/html.ts'), 'utf8').includes(GA4_BLOCK), 'the approved GA4 block is unchanged in src/html.ts');
   });
 
   it('the report script never uploads or stores the screenshot', () => {

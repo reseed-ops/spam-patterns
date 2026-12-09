@@ -16,6 +16,7 @@ import { withLang } from '../src/i18n.ts';
 import { ENTRIES } from '../src/optout-data.ts';
 import { AI_EMAIL_FORMAT, AI_JURISDICTIONS, AI_MODE_ASSISTED, AI_MODE_GUIDED, AI_TEMPLATE, promptLines } from '../src/optout-page.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
+import { stubGtagIn } from './ga4.ts';
 
 const SRC = readFileSync(new URL('../public/static/js/optout.js', import.meta.url), 'utf8');
 const unesc = (s: string) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -145,7 +146,8 @@ describe('browser: AI prompt generator', { skip }, () => {
   before(async () => {
     s = await startServer();
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
   });
   after(async () => {
     await browser?.close();

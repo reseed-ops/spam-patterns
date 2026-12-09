@@ -15,6 +15,7 @@ import vm from 'node:vm';
 import { ENTRIES } from '../src/optout-data.ts';
 import { PROGRESS_STATUSES } from '../src/optout-page.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
+import { stubGtagIn } from './ga4.ts';
 
 const SRC = readFileSync(new URL('../public/static/js/directory.js', import.meta.url), 'utf8');
 
@@ -229,7 +230,8 @@ describe('browser: /opt-out directory and progress', { skip }, () => {
     s = await startServer();
     s.server.on('request', (req) => seen.push(`${req.method} ${req.url}`));
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
   });
   after(async () => {
     await browser?.close();

@@ -10,6 +10,7 @@ import { CSP, MANIFEST } from '../src/app.ts';
 import { BACKGROUND_COLOR, THEME_COLOR } from '../src/html.ts';
 import { DMACHOICE_FEE, FLOW_STEPS } from '../src/pages.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
+import { APPROVED_CSP, withoutGa4 } from './ga4.ts';
 
 const root = new URL('..', import.meta.url).pathname;
 const read = (p: string) => readFileSync(root + p, 'utf8');
@@ -116,10 +117,9 @@ describe('PWA: manifest, service worker, icons', () => {
   });
 
   it('the CSP was not weakened for the service worker', () => {
-    assert.equal(
-      CSP,
-      "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-    );
+    // Self only, apart from the approved GA4 script and beacon sources (test/ga4.ts).
+    assert.equal(CSP, APPROVED_CSP);
+    assert.ok(CSP.includes("worker-src 'self'"));
   });
 
   it('every page links the manifest, theme color, icons, logo and registration script; no inline script', async () => {
@@ -134,7 +134,7 @@ describe('PWA: manifest, service worker, icons', () => {
       assert.ok(text.includes('<script src="/static/js/pwa.js" defer></script>'), p);
       assert.ok(text.includes('<a class="wordmark" href="/"><img class="logo" src="/static/img/logo.svg" alt="" width="36" height="36">Spam Patterns</a>'), p);
       assert.ok(text.includes('<a class="footer-brand" href="/"><img class="logo" src="/static/img/logo.svg" alt="" width="28" height="28">Spam Patterns</a>'), p);
-      assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(text), `inline script on ${p}`);
+      assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(withoutGa4(text, p)), `inline script other than the GA4 config on ${p}`);
       // Footer: junk-mail link; no install hint or button (v0.1.8).
       assert.ok(text.includes('<a href="/junk-mail">Stop junk mail</a>'), p);
       assert.ok(text.includes('<a href="https://github.com/reseed-ops/spam-patterns">GitHub</a>'), `footer GitHub link on ${p}`);

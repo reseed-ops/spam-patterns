@@ -15,6 +15,7 @@ import { t, withLang } from '../src/i18n.ts';
 import { DATASET } from '../src/optout-data.ts';
 import { RECHECK_FILENAME } from '../src/optout-page.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
+import { stubGtagIn } from './ga4.ts';
 
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const KEEP_OFF = DATASET.resources;
@@ -153,7 +154,8 @@ describe('browser: /opt-out re-check reminder', { skip }, () => {
     s = await startServer();
     s.server.on('request', (req) => seen.push(`${req.method} ${req.url}`));
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
   });
   after(async () => {
     await browser?.close();

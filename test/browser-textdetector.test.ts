@@ -12,6 +12,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { startServer, type TestServer } from './helpers.ts';
+import { stubGtagIn } from './ga4.ts';
 
 const PW = process.env.PLAYWRIGHT_CORE || '/tmp/stm-e2e/node_modules/playwright-core';
 const CHROME = process.env.CHROME || join(homedir(), '.cache/ms-playwright/chromium-1254/chrome-linux64/chrome');
@@ -43,7 +44,8 @@ describe('browser: TextDetector primary reader, Tesseract fallback', { skip }, (
   before(async () => {
     s = await startServer();
     const { chromium } = createRequire(import.meta.url)(PW);
-    browser = await chromium.launch({ executablePath: CHROME, headless: true });
+    // Serve a stand-in for the GA4 gtag.js: no live Google script or hits from tests (test/ga4.ts).
+    browser = stubGtagIn(await chromium.launch({ executablePath: CHROME, headless: true }));
     // A synthetic screenshot, so the Tesseract fallback has something to read.
     const page = await browser.newPage({ viewport: { width: 420, height: 600 } });
     await page.setContent(`<body style="font:22px Arial;background:#fff;padding:20px;width:380px">

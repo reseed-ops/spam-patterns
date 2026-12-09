@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
+import { GA4_BLOCK, sourceWithoutGa4 } from './ga4.ts';
 
 const root = new URL('..', import.meta.url).pathname;
 const walk = (d: string): string[] =>
@@ -29,8 +30,15 @@ describe('public assets: no third-party scripts or analytics', () => {
     assert.ok(OWN.some((f) => f.endsWith('public/static/js/report.js')));
     assert.ok(OWN.some((f) => f.endsWith('public/static/css/app.css')));
   });
-  it('no analytics or tracking vendor is referenced in our code or templates', () => {
-    for (const f of OWN) assert.ok(!TRACKERS.test(readFileSync(f, 'utf8')), `tracking reference in ${relative(root, f)}`);
+  it('no analytics or tracking vendor is referenced in our code or templates except the approved GA4 tag G-Y349HX1TB2', () => {
+    // Only the exact GA4 block in src/html.ts and the two GA4 CSP directives in src/app.ts are exempt.
+    const exempt = new Set(['src/html.ts', 'src/app.ts']);
+    for (const f of OWN) {
+      const rel = relative(root, f);
+      const text = readFileSync(f, 'utf8');
+      assert.ok(!TRACKERS.test(exempt.has(rel) ? sourceWithoutGa4(text) : text), `tracking reference in ${rel}`);
+    }
+    assert.ok(readFileSync(join(root, 'src/html.ts'), 'utf8').includes(GA4_BLOCK), 'the approved GA4 block is unchanged in src/html.ts');
   });
   it('front-end code loads nothing from another origin and sends no beacons', () => {
     for (const f of OWN.filter((f) => f.includes('/public/'))) {
@@ -44,7 +52,8 @@ describe('public assets: no third-party scripts or analytics', () => {
   it('page templates only emit same-origin script tags from an explicit allow-list', () => {
     const allowed = new Set(['/static/js/directory.js', '/static/js/lang.js', '/static/js/ocr-extract.js','/static/js/optout.js', '/static/js/pwa.js', '/static/js/receipts.js', '/static/js/report.js', '/static/js/theme.js', '/static/js/tracker.js', '/static/vendor/tesseract/tesseract.min.js']);
     for (const f of OWN.filter((f) => f.includes('/src/'))) {
-      const t = readFileSync(f, 'utf8');
+      // The GA4 block in src/html.ts is the only remote script tag allowed.
+      const t = relative(root, f) === 'src/html.ts' ? sourceWithoutGa4(readFileSync(f, 'utf8')) : readFileSync(f, 'utf8');
       for (const m of t.matchAll(/['"](\/static\/[^'"]+\.js)['"]/g)) assert.ok(allowed.has(m[1]!), `unexpected script ${m[1]} in ${relative(root, f)}`);
       assert.ok(!/<script[^>]*src=["']?(?:https?:)?\/\//i.test(t), `remote script tag in ${relative(root, f)}`);
       assert.ok(!/<(?:iframe|img)[^>]*src=["']?(?:https?:)?\/\//i.test(t), `remote frame or pixel in ${relative(root, f)}`);

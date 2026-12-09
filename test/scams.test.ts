@@ -5,6 +5,7 @@ import { after, before, describe, it } from 'node:test';
 import { SITEMAP_PATHS, SITEMAP_XML } from '../src/app.ts';
 import { SCAM_MEDIUMS } from '../src/pages.ts';
 import { get, startServer, type TestServer } from './helpers.ts';
+import { withoutGa4 } from './ga4.ts';
 
 const FOOTER_LINK = '<a href="/scams">Scams</a>';
 
@@ -63,9 +64,9 @@ describe('/scams guide', () => {
     for (const h of hrefs.filter((h) => h.startsWith('/'))) assert.equal((await get(s.base, h.split('#')[0]!)).status, 200, h);
   });
 
-  it('has no inline script and loads no page script beyond theme.js, lang.js and pwa.js', async () => {
+  it('has no inline script beyond the GA4 config and loads no page script beyond theme.js, lang.js and pwa.js (plus the GA4 tag)', async () => {
     const { text } = await get(s.base, '/scams');
-    assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(text), 'inline script');
+    assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(withoutGa4(text, '/scams')), 'inline script');
     assert.deepEqual([...text.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), ['/static/js/theme.js', '/static/js/lang.js', '/static/js/pwa.js']);
   });
 
