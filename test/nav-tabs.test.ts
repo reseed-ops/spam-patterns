@@ -1,12 +1,12 @@
-// Main navigation as compact folder tabs (Dec 2026 redesign): one nav strip
-// under the navy header, five left-aligned content-width tabs in a fixed
-// order. The tab for the current route carries aria-current: "page" on the
-// tab's own page, "location" on a page inside its section (/patterns/<id>,
-// /junk-mail and /scams under "Opt out & resources"). Pages outside every
-// section select no tab. At 760px and narrower the strip is hidden and a
-// visible Menu (a <details> disclosure in the header, no script needed) lists
-// the same five destinations, so no tab can scroll out of sight; the report
-// button stays in the header. The footer nav stays plain links.
+// Main navigation as plain tabs (the Nov 2026 tab style, restored Dec 10 2026
+// in place of the folder tabs): one tab row under the navy header, five
+// left-aligned content-width tabs in a fixed order, always shown at every
+// width, with no Menu. The tab for the current route carries aria-current:
+// "page" on the tab's own page, "location" on a page inside its section
+// (/patterns/<id>, /junk-mail and /scams under "Opt out & resources"). Pages
+// outside every section select no tab. Where the tabs do not fit, the row
+// scrolls sideways inside itself. The report button is the header's only
+// control. The footer nav stays plain links.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
@@ -32,14 +32,12 @@ function mainNav(html: string): string {
   assert.ok(m, 'main nav missing');
   return m[1]!;
 }
-function mobileMenu(html: string): string {
-  const m = /<details class="hd-drop nav-menu"><summary class="hd-ctl"><span class="hd-ico" aria-hidden="true">☰<\/span>[^<]+<\/summary><nav class="hd-pop" aria-label="[^"]+">(.*?)<\/nav><\/details>/.exec(html);
-  assert.ok(m, 'narrow-screen Menu missing');
-  return m[1]!;
+function headerOf(html: string): string {
+  return html.slice(html.indexOf('<header'), html.indexOf('</header>'));
 }
 const currents = (nav: string) => [...nav.matchAll(/<a href="([^"]+)" aria-current="(page|location)">/g)].map((m) => [m[1], m[2]]);
 
-describe('main nav: folder tabs', () => {
+describe('main nav: plain tabs', () => {
   let s: TestServer;
   before(async () => {
     s = await startServer();
@@ -54,12 +52,12 @@ describe('main nav: folder tabs', () => {
       assert.equal(status, 200);
       const expected = LINKS.map(([h, l]) => `<a href="${h}"${h === current ? ' aria-current="page"' : ''}>${l}</a>`).join('');
       assert.equal(mainNav(text), expected);
-      const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));
-      // One selected tab, the same destination selected in the Menu, and the current language.
-      assert.equal(header.match(/aria-current="(page|location)"/g)?.length, 2, 'the tab and its Menu entry');
-      assert.equal(header.match(/aria-current="true"/g)?.length, 1, 'the current language');
-      assert.equal(mobileMenu(text), expected, 'the Menu lists the same five destinations');
-      assert.equal(text.split('class="nav-tabs"').length - 1, 1, 'one tab strip');
+      const header = headerOf(text);
+      // One selected tab and nothing else selected in the header: no Menu, no language menu.
+      assert.equal(header.match(/aria-current="(page|location)"/g)?.length, 1, 'only the tab');
+      assert.equal(header.match(/aria-current="true"/g), null, 'no current language in the header');
+      assert.equal(header.match(/<a href="([^"]+)"/g)?.length, 5, 'besides the wordmark and the report button, the header links only to the five tabs');
+      assert.equal(text.split('class="nav-tabs"').length - 1, 1, 'one tab row');
     });
   }
 
@@ -110,34 +108,34 @@ describe('main nav: folder tabs', () => {
   }
 
   for (const [current] of LINKS) {
-    it(`${current}: a visible "Menu" disclosure (no script, no toggle attributes) beside the report button`, async () => {
+    it(`${current}: no Menu, no language menu and no theme control in the header; the report button is its only control`, async () => {
       const { text } = await get(s.base, current);
-      const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));
-      assert.match(header, /<summary class="hd-ctl"><span class="hd-ico" aria-hidden="true">☰<\/span>Menu<\/summary>/);
-      assert.match(header, /<nav class="hd-pop" aria-label="Main \(mobile\)">/);
-      // A native <details>: works without JavaScript, no ARIA toggle wiring to keep in sync.
+      const header = headerOf(text);
+      assert.ok(!/<details|<summary|nav-menu|lang-menu|hd-drop|hd-pop|hd-ctl|Main \(mobile\)|>Menu</.test(header), 'no Menu or drop-down');
+      assert.ok(!/theme-ctl|themeButton|themeSelect|<select|<button/.test(header), 'no theme control');
+      // No toggle wiring anywhere: the tabs are plain links.
       assert.ok(!/aria-expanded|aria-controls|nav-toggle|menu-toggle/i.test(text), 'no toggle attributes or classes');
       assert.ok(!/<[^>]*\shidden(?:[\s>=])/.test(header), 'nothing in the header has the hidden attribute');
-      assert.match(header, /<a class="btn btn-primary btn-report" href="\/report">Report a spam text<\/a>/);
+      assert.match(header, /<div class="head-actions">\s*<a class="btn btn-primary btn-report" href="\/report">Report a spam text<\/a>\s*<\/div>/);
     });
   }
 
-  for (const [lang, menu] of [['es', 'Menú'], ['vi', 'Danh mục']] as const) {
-    it(`?lang=${lang}: the Menu is labeled in the page language and its links keep ?lang=`, async () => {
+  for (const [lang, report] of [['es', 'Reportar un mensaje de spam'], ['vi', 'Báo cáo tin nhắn rác']] as const) {
+    it(`?lang=${lang}: no Menu in the header in the page language either; the report button is translated and keeps ?lang=`, async () => {
       const { text } = await get(s.base, `/data?lang=${lang}`);
-      assert.ok(text.includes(`☰</span>${menu}</summary>`));
-      for (const m of mobileMenu(text).matchAll(/href="([^"]+)"/g)) assert.match(m[1]!, new RegExp(`[?&]lang=${lang}$`));
+      const header = headerOf(text);
+      assert.ok(!/Menú|Danh mục|<details/.test(header), 'no Menu');
+      assert.ok(header.includes(`<div class="head-actions">\n      <a class="btn btn-primary btn-report" href="/report?lang=${lang}">${report}</a>\n    </div>`));
     });
   }
 
-  it('CSS: at 760px and narrower the strip is hidden and the Menu shown; above that the Menu is hidden', () => {
-    assert.match(css, /\.nav-menu \{ display: none; \}/);
-    const narrow = /@media \(max-width: 760px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
-    assert.match(narrow, /\.nav-tabs \{ display: none; \}/);
-    assert.match(narrow, /\.nav-menu \{ display: block;/);
+  it('CSS: the tab row is always shown at every width, with no Menu; the report button is never hidden', () => {
+    assert.ok(!/\.nav-tabs \{[^}]*display: none/.test(css), 'the tab row is never hidden');
+    assert.ok(!/\.nav-row \{[^}]*display: none/.test(css), 'the tab row is never hidden');
+    assert.ok(!/nav-menu|lang-menu|hd-drop|hd-pop|hd-ctl/.test(css), 'no Menu or header drop-down rules');
     assert.ok(!/\.btn-report \{[^}]*display: none/.test(css), 'the report button is never hidden');
-    // The drop-down list floats over the page, so opening it never makes the header taller.
-    assert.match(rule('.hd-pop'), /position: absolute/);
+    // Narrow screens: the row scrolls sideways inside itself instead.
+    assert.match(rule('.nav-row'), /overflow-x: auto/);
   });
 
   it('the footer nav is untouched: no class, plain links', async () => {
@@ -145,22 +143,25 @@ describe('main nav: folder tabs', () => {
     assert.match(text, /<nav aria-label="Footer"><a href="\/privacy">Privacy &amp; threat model<\/a>/);
   });
 
-  it('CSS: folder-tab spec (strip, gap, inset, padding, type, borders, corners, colours) and no stretching or pills', () => {
-    assert.match(css, /--strip: #E9EDF2;/);
+  it('CSS: plain-tab spec (row, gap, padding, type, borders, rounded corners, colours, top bar) and no stretching or pills', () => {
     assert.match(css, /--tab-bg: #F3F5F8; --tab-active: #E0EBFC; --tab-border: #A9BFDF;/);
     assert.match(css, /--navy: #152334;/);
-    assert.match(rule('.nav-tabs'), /background: var\(--strip\)/);
+    const nav = rule('.nav-tabs');
+    for (const d of ['background: var(--surface)', 'box-shadow: inset 0 -1px 0 var(--divider)']) assert.ok(nav.includes(d), d);
     const row = rule('.nav-row');
-    for (const d of ['display: flex', 'gap: 3px', 'align-items: flex-end', 'padding-top: 5px', 'overflow-x: auto']) assert.ok(row.includes(d), d);
+    for (const d of ['display: flex', 'gap: 4px', 'align-items: flex-end', 'padding-top: 8px', 'overflow-x: auto']) assert.ok(row.includes(d), d);
     const tab = rule('.nav-tabs a');
-    for (const d of ['flex: 0 0 auto', 'padding: 4px 11px', 'background: var(--tab-bg)', 'border: 1px solid var(--divider)', 'border-bottom: 0', 'border-radius: 2px 2px 0 0', 'font-size: 12px', 'line-height: 18px', 'white-space: nowrap']) {
+    for (const d of ['flex: none', 'display: inline-flex', 'min-height: 44px', 'padding: 8px 16px', 'background: var(--tab-bg)', 'border: 1px solid var(--divider)', 'border-bottom: 0', 'border-radius: 12px 12px 0 0', 'font-size: 15px', 'font-weight: 650', 'line-height: 1.4', 'white-space: nowrap']) {
       assert.ok(tab.includes(d), d);
     }
+    assert.match(rule('.nav-tabs a:hover'), /color: var\(--action-hover\); background: var\(--surface\)/);
     const active = rule('.nav-tabs a[aria-current]');
-    for (const d of ['background: var(--tab-active)', 'border-color: var(--tab-border)', 'box-shadow: inset 0 2px var(--action)', 'color: var(--action)', 'font-weight: 700']) {
+    for (const d of ['color: var(--action)', 'background: var(--tab-active)', 'box-shadow: inset 0 3px 0 var(--action)']) {
       assert.ok(active.includes(d), d);
     }
+    assert.match(css, /@media \(max-width: 899px\) \{ \.nav-tabs a \{ font-size: 14px; padding: 8px 14px; \} \}/);
     assert.match(css, /\.nav-tabs a:focus-visible \{/);
+    assert.ok(!/border-radius: 2px 2px 0 0|var\(--strip\)/.test(css), 'no folder-tab corners or grey strip left');
     assert.match(css, /\.header-row \{[^}]*min-height: 58px/);
     // No stretched or pill tabs; only the strip scrolls sideways.
     assert.ok(!/\.nav-tabs a[^{]*\{[^}]*(flex: 1|flex-grow|999px)/.test(css));

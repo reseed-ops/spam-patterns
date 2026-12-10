@@ -5,11 +5,13 @@
 //      test in test/optout-directory.test.ts)
 //   4. empty states with a way forward (Patterns, Data; the directory's
 //      "Clear filters and keep search" is in test/optout.test.ts)
-//   5. header language control and narrow-screen Menu (markup in
-//      test/i18n.test.ts and test/nav-tabs.test.ts; the 390px layout below)
+//   5. header language control and narrow-screen Menu; since the Dec 10
+//      header rework the header has neither: plain tabs always shown, the
+//      language flags in the footer (markup in test/i18n.test.ts and
+//      test/nav-tabs.test.ts; the 390px layout below)
 //   6. deletion and aggregate counting on the privacy and delete pages
 //   7. System / Light / Dark (theme.js in test/theme.test.ts; the real
-//      control in a browser below)
+//      control, now an icon-only button in the footer, in a browser below)
 // Every copy check runs in English, Spanish and Vietnamese.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -141,7 +143,7 @@ const PW = process.env.PLAYWRIGHT_CORE || '/tmp/stm-e2e/node_modules/playwright-
 const CHROME = process.env.CHROME || join(homedir(), '.cache/ms-playwright/chromium-1254/chrome-linux64/chrome');
 const skip = existsSync(PW) && existsSync(CHROME) ? false : 'needs playwright-core and a Chromium (set PLAYWRIGHT_CORE and CHROME)';
 
-describe('browser: header controls (UX review 5 and 7)', { skip }, () => {
+describe('browser: header, tabs and footer controls (UX review 5 and 7)', { skip }, () => {
   let s: TestServer;
   let browser: any;
   const seen: string[] = [];
@@ -166,30 +168,24 @@ describe('browser: header controls (UX review 5 and 7)', { skip }, () => {
   };
 
   for (const lang of LANGS) {
-    it(`390px (${lang}): header no taller than 133px, tabs replaced by a visible Menu, report button kept, nothing overflows`, async () => {
+    it(`390px (${lang}): header no taller than 133px, plain tabs always shown (no Menu), report button kept, controls in the footer, nothing overflows`, async () => {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
       const page = await context.newPage();
       const problems = watch(page);
       await page.goto(s.base + q(lang, '/opt-out'));
       const h: number = await page.evaluate('document.querySelector(".site-header").getBoundingClientRect().height');
       assert.ok(h <= 133, `header ${h}px at 390px`);
-      assert.equal(await page.isVisible('.nav-tabs'), false, 'tab strip hidden');
-      assert.equal(await page.isVisible('.nav-menu > summary'), true, 'Menu visible');
-      assert.equal(await page.isVisible('.btn-report'), true, 'report button visible');
-      assert.equal(await page.isVisible('.lang-menu > summary'), true, 'language control visible');
-      assert.equal(await page.isVisible('#themeSelect'), true, 'theme control visible');
-      // The Menu lists every destination, including the last tab.
-      await page.click('.nav-menu > summary');
-      const links: string[] = await page.$$eval('.nav-menu .hd-pop a', (as: any[]) => as.filter((a) => a.getBoundingClientRect().width > 0).map((a) => a.getAttribute('href')));
-      assert.deepEqual(links.map((l) => l.replace(/\?lang=\w+/, '')), ['/', '/patterns', '/data', '/privacy', '/opt-out']);
-      assert.equal(await page.evaluate('document.querySelector(".site-header").getBoundingClientRect().height'), h, 'opening the Menu does not grow the header');
-      // Opening the language control closes the Menu; Escape closes it.
-      await page.click('.lang-menu > summary');
-      assert.equal(await page.evaluate('document.querySelector(".nav-menu").open'), false);
-      const names: string[] = await page.$$eval('.lang-menu .hd-pop a', (as: any[]) => as.map((a) => a.textContent));
-      assert.deepEqual(names, ['English', 'Español', 'Tiếng Việt']);
-      await page.keyboard.press('Escape');
-      assert.equal(await page.evaluate('document.querySelector(".lang-menu").open'), false);
+      assert.equal(await page.isVisible('.nav-tabs'), true, 'tab row shown');
+      assert.equal(await page.locator('.site-header details, .site-header select, .site-header button, .nav-menu, .lang-menu').count(), 0, 'no Menu, language menu or theme control in the header');
+      assert.equal(await page.isVisible('.site-header .btn-report'), true, 'report button visible');
+      // Every tab is reachable: the row scrolls sideways inside itself, so the last tab can be brought into view.
+      const tabs: string[] = await page.$$eval('.nav-tabs a', (as: any[]) => as.map((a) => a.getAttribute('href')));
+      assert.deepEqual(tabs.map((l) => l.replace(/\?lang=\w+/, '')), ['/', '/patterns', '/data', '/privacy', '/opt-out']);
+      const last: number[] = await page.evaluate('(() => { const row = document.querySelector(".nav-row"); row.scrollLeft = row.scrollWidth; const r = document.querySelector(".nav-tabs a:last-child").getBoundingClientRect(); return [r.left, r.right]; })()');
+      assert.ok(last[0]! >= 0 && last[1]! <= 390, `last tab in view after scrolling the row to its end: ${last}`);
+      // The footer holds the language flags and the icon-only theme control.
+      assert.equal(await page.locator('.site-footer .lang-switch a').count(), 3);
+      assert.equal(await page.isVisible('.site-footer #themeButton'), true, 'theme control visible in the footer');
       const overflow: number = await page.evaluate('document.documentElement.scrollWidth - window.innerWidth');
       assert.ok(overflow <= 0, `horizontal overflow ${overflow}px`);
       assert.deepEqual(problems, []);
@@ -197,41 +193,55 @@ describe('browser: header controls (UX review 5 and 7)', { skip }, () => {
     });
   }
 
-  it('desktop: the tab strip shows and the Menu does not; the language control switches language', async () => {
+  it('desktop: the tab row shows and there is no Menu; the footer flags switch language', async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
     const page = await context.newPage();
     const problems = watch(page);
     await page.goto(s.base + '/data');
     assert.equal(await page.isVisible('.nav-tabs'), true);
-    assert.equal(await page.isVisible('.nav-menu'), false);
-    await page.click('.lang-menu > summary');
-    await Promise.all([page.waitForNavigation(), page.click('.lang-menu .hd-pop a[hreflang="vi"]')]);
+    assert.equal(await page.locator('.nav-menu, .lang-menu, .site-header details').count(), 0);
+    await Promise.all([page.waitForNavigation(), page.click('.site-footer .lang-switch a[hreflang="vi"]')]);
     assert.equal(new URL(page.url()).search, '?lang=vi');
-    assert.equal(await page.textContent('.lang-menu .lang-name'), 'Tiếng Việt');
+    assert.equal(await page.getAttribute('html', 'lang'), 'vi');
+    assert.equal(await page.getAttribute('.site-footer .lang-switch a[hreflang="vi"]', 'aria-current'), 'true');
     assert.deepEqual(problems, []);
     await context.close();
   });
 
   for (const scheme of ['light', 'dark'] as const) {
-    it(`theme control (system ${scheme}): shows System, Dark/Light are saved and win, System clears the saved choice`, async () => {
+    it(`theme control (system ${scheme}): footer icon button shows System, Dark/Light are saved and win, System clears the saved choice`, async () => {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: scheme, serviceWorkers: 'block' });
       const page = await context.newPage();
       const problems = watch(page);
       await page.goto(s.base + '/');
       const theme = () => page.evaluate('document.documentElement.getAttribute("data-theme")');
       const saved = () => page.evaluate('localStorage.getItem("spam-patterns-theme")');
-      assert.equal(await page.inputValue('#themeSelect'), 'system');
+      const shown = () => page.getAttribute('#themeButton', 'data-setting');
+      // Click the button until it shows v (it steps System, Light, Dark).
+      const pick = async (v: string) => {
+        for (let i = 0; i < 3 && (await shown()) !== v; i++) await page.click('#themeButton');
+        assert.equal(await shown(), v);
+      };
+      // The only visible icon is the current setting's; the button has no text, only a name.
+      const icons = () => page.$$eval('#themeButton svg', (sv: any[]) => sv.filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.getAttribute('class')));
+      assert.equal(await page.locator('.site-footer #themeButton').count(), 1, 'in the footer');
+      assert.equal(await page.textContent('#themeButton'), '');
+      assert.equal(await shown(), 'system');
+      assert.deepEqual(await icons(), ['ti-system']);
+      assert.equal(await page.getAttribute('#themeButton', 'aria-label'), 'Color theme: System');
       assert.equal(await theme(), scheme);
       const other = scheme === 'light' ? 'dark' : 'light';
-      await page.selectOption('#themeSelect', other);
+      await pick(other);
+      assert.deepEqual(await icons(), [`ti-${other}`]);
+      assert.equal(await page.getAttribute('#themeButton', 'aria-label'), `Color theme: ${other === 'dark' ? 'Dark' : 'Light'}`);
       assert.equal(await theme(), other);
       assert.equal(await saved(), other);
       await page.reload();
       assert.equal(await theme(), other, 'saved choice survives a reload');
-      assert.equal(await page.inputValue('#themeSelect'), other, 'and is shown as selected');
+      assert.equal(await shown(), other, 'and is shown as selected');
       await page.waitForLoadState('networkidle');
       seen.length = 0;
-      await page.selectOption('#themeSelect', 'system');
+      await pick('system');
       assert.equal(await saved(), null, 'System removes the saved choice');
       assert.equal(await theme(), scheme, 'and follows the system again');
       // Late icon or manifest loads from the reload are not the theme's doing.
@@ -242,7 +252,7 @@ describe('browser: header controls (UX review 5 and 7)', { skip }, () => {
       for (let i = 0; i < 30 && (await theme()) !== other; i++) await page.waitForTimeout(100);
       assert.equal(await theme(), other, 'live system changes are followed again');
       await page.reload();
-      assert.equal(await page.inputValue('#themeSelect'), 'system');
+      assert.equal(await shown(), 'system');
       assert.deepEqual(problems, []);
       await context.close();
     });

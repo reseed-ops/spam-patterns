@@ -96,7 +96,7 @@ export const ICON = {
 } as const;
 
 /**
- * Main navigation: folder tabs, in this order. Each tab owns its own path,
+ * Main navigation: plain tabs, always shown, in this order. Each tab owns its own path,
  * any path below it (/patterns/<id>), and the extra sections listed here
  * (the resource guides sit under "Opt out & resources").
  */
@@ -159,49 +159,38 @@ export const FLAG_SVG: Record<Lang, string> = {
   vi: `<svg viewBox="0 0 30 20" width="30" height="20" focusable="false"><rect width="30" height="20" fill="#DA251D"/><polygon fill="#FFCD00" points="15,4 16.35,8.14 20.71,8.15 17.19,10.71 18.53,14.85 15,12.3 11.47,14.85 12.81,10.71 9.29,8.15 13.65,8.14"/></svg>`,
 };
 
-/** The theme settings the header control offers, in order (theme.js uses the same values). */
+/** The theme settings the footer control steps through, in order (theme.js uses the same values and order). */
 export const THEME_CHOICES: Array<[string, string]> = [
   ['system', 'System'],
   ['light', 'Light'],
   ['dark', 'Dark'],
 ];
 
+/** Original line-art icons for the theme control, one per setting (decorative; the button carries the name). */
+const THEME_ICON: Record<string, string> = {
+  // System: a circle, half filled.
+  system: '<path d="M9 2.5a6.5 6.5 0 0 1 0 13Z" fill="currentColor"/><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  // Light: a sun.
+  light: '<circle cx="9" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 1.5v2M9 14.5v2M1.5 9h2M14.5 9h2M3.7 3.7l1.4 1.4M12.9 12.9l1.4 1.4M3.7 14.3l1.4-1.4M12.9 5.1l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  // Dark: a crescent moon.
+  dark: '<path d="M14.8 11.2A6.5 6.5 0 0 1 6.8 3.2a6.5 6.5 0 1 0 8 8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+};
+
 /**
- * Theme control for the header: System, Light or Dark, labeled in the page
- * language. The select shows the current setting; /static/js/theme.js sets
- * its value, applies a change and stores it (System removes the stored
- * choice). Hidden until theme.js has set data-theme (without scripts the site
- * stays light).
+ * Theme control for the footer: one icon-only button that steps through
+ * System, Light and Dark. It shows the icon of the current setting; its
+ * accessible name and tooltip ("Color theme: System") are in the page
+ * language, with the name for each setting in data-label-* for theme.js,
+ * which sets the current setting, applies a change and stores it (System
+ * removes the stored choice). Hidden until theme.js has set data-theme
+ * (without scripts the site stays light).
  */
 export function themeControl(): string {
-  const opts = THEME_CHOICES.map(([v, l]) => `<option value="${v}"${v === 'system' ? ' selected' : ''}>${esc(t(l))}</option>`).join('');
-  return `<label class="theme-ctl hd-ctl"><span class="visually-hidden">${esc(t('Color theme'))}</span><span class="hd-ico" aria-hidden="true">◐</span><select id="themeSelect" class="theme-select">${opts}</select></label>`;
+  const label = (l: string) => `${t('Color theme')}: ${t(l)}`;
+  const labels = THEME_CHOICES.map(([v, l]) => ` data-label-${v}="${esc(label(l))}"`).join('');
+  const icons = THEME_CHOICES.map(([v]) => `<svg class="ti-${v}" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">${THEME_ICON[v]}</svg>`).join('');
+  return `<button type="button" id="themeButton" class="theme-ctl" data-setting="system"${labels} aria-label="${esc(label('System'))}" title="${esc(label('System'))}">${icons}</button>`;
 }
-
-/**
- * Header language control: a disclosure whose list names each language in
- * that language (English, Español, Tiếng Việt). The links are the same
- * ?lang= links as the footer flags, so it works without scripts.
- */
-export function langMenu(path: string): string {
-  const cur = currentLang();
-  const links = LANGS.map(
-    (l) => `<a href="${esc(pageUrl(l, path))}" hreflang="${l}" lang="${l}"${l === cur ? ' aria-current="true"' : ''}>${esc(LANG_NAME[l])}</a>`,
-  ).join('');
-  return `<details class="hd-drop lang-menu"><summary class="hd-ctl"><span class="visually-hidden">${esc(t('Language'))}: </span><span class="hd-ico" aria-hidden="true">${GLOBE_SVG}</span><span class="lang-name">${esc(LANG_NAME[cur])}</span><span class="lang-code" aria-hidden="true">${cur.toUpperCase()}</span></summary><nav class="hd-pop" aria-label="${esc(t('Language'))}">${links}</nav></details>`;
-}
-
-/**
- * Narrow-screen Menu: every main destination in a disclosure. app.css shows
- * it only where the folder-tab strip is hidden (760px and narrower); the
- * report button stays in the header beside it.
- */
-function navMenu(path: string): string {
-  return `<details class="hd-drop nav-menu"><summary class="hd-ctl"><span class="hd-ico" aria-hidden="true">☰</span>${esc(t('Menu'))}</summary><nav class="hd-pop" aria-label="${esc(t('Main (mobile)'))}">${NAV.map((n) => navLink(n, path)).join('')}</nav></details>`;
-}
-
-const GLOBE_SVG =
-  '<svg viewBox="0 0 16 16" width="14" height="14" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 8h13M8 1.5c2 2 2.8 4.2 2.8 6.5S10 12.5 8 14.5M8 1.5C6 3.5 5.2 5.7 5.2 8S6 12.5 8 14.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
 /** This page's URL (request path and query, lang replaced). */
 function pageUrl(lang: Lang | null, path: string): string {
@@ -271,10 +260,7 @@ ${scripts}
   <div class="header-bar"><div class="wrap header-row">
     <a class="wordmark" href="/">${LOGO_IMG(36)}Spam Patterns</a>
     <p class="headmeta"><span>${esc(t('Public research / pilot'))}</span></p>
-    ${navMenu(o.path)}
     <div class="head-actions">
-      ${langMenu(o.path)}
-      ${themeControl()}
       <a class="btn btn-primary btn-report" href="/report">${esc(t('Report a spam text'))}</a>
     </div>
   </div></div>
@@ -313,7 +299,7 @@ ${o.body}
       <a class="footer-brand" href="/">${LOGO_IMG(28)}Spam Patterns</a>
       <nav aria-label="${esc(t('Footer'))}">${FOOT.map((f) => `<a href="${f[0]}">${esc(t(f[1]))}</a>`).join('')}</nav>
     </div>
-    ${langSwitcher(o.path)}
+    <div class="footer-prefs">${langSwitcher(o.path)}${themeControl()}</div>
     <p class="meta footer-legal">${esc(t('Spam Patterns is a project of Reseed LLC. Reports are voluntary submissions. A listing is not an allegation against any person or business. Counts visits and filed reports in total, nothing about you.'))}</p>
   </div>
 </footer>

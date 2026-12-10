@@ -110,7 +110,7 @@ describe('redesign: CSP-clean markup on every page', () => {
   before(async () => (s = await startServer()));
   after(() => s.close());
   for (const lang of ['', 'es', 'vi']) {
-    it(`${lang || 'en'}: no inline style attributes, <style>, inline scripts or handlers; the header language menu shows the language`, async () => {
+    it(`${lang || 'en'}: no inline style attributes, <style>, inline scripts or handlers; the footer flags mark the language, the header has no language menu`, async () => {
       for (const p of PAGES) {
         const url = lang ? `${p}${p.includes('?') ? '&' : '?'}lang=${lang}` : p;
         const { text } = await get(s.base, url);
@@ -118,8 +118,10 @@ describe('redesign: CSP-clean markup on every page', () => {
         assert.ok(!/<style\b/i.test(text), `<style> on ${url}`);
         assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(withoutGa4(text, url)), `inline script other than the GA4 config on ${url}`);
         assert.ok(!/\son[a-z]+="/i.test(text), `inline handler on ${url}`);
-        // The language code that used to sit in the header meta is now the narrow-screen label of the language menu.
-        assert.match(text, new RegExp(`<span class="lang-code" aria-hidden="true">${(lang || 'en').toUpperCase()}</span>`), url);
+        // The language is marked once, on its footer flag; the header language menu (and its code label) is gone.
+        assert.equal(text.match(/aria-current="true"/g)?.length, 1, url);
+        assert.match(text, new RegExp(`<nav class="lang-switch" [^>]*>[\\s\\S]*?hreflang="${lang || 'en'}"[^>]*aria-current="true"`), url);
+        assert.ok(!/lang-code|lang-menu/.test(text), `${url}: no header language menu`);
       }
     });
   }

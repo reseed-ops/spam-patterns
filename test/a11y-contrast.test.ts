@@ -35,7 +35,7 @@ const TEXT: Array<[string, string, string]> = [
   ['err', 'err-bg', 'error notice'], ['err', 'surface', 'field errors'], ['ok', 'ok-bg', 'success notice'],
   ['warn', 'warn-bg', 'claimed-origin warning, demo banner, restricted / needs-review badges'],
   ['action', 'tint-blue', 'source-confirmed badge'], ['text-2', 'tint', 'pending-review badge'],
-  ['text-2', 'tab-bg', 'inactive main-nav tab'], ['text-2', 'surface', 'hovered main-nav tab'], ['action', 'tab-active', 'current main-nav tab'],
+  ['text-2', 'tab-bg', 'inactive main-nav tab'], ['action-hover', 'surface', 'hovered main-nav tab'], ['action', 'tab-active', 'current main-nav tab'],
   ['action', 'seg-active', 'current view (Table / Distribution / Map)'], ['text-2', 'panel-head', 'panel index numbers'], ['text', 'tint-blue', 'detail panel'],
   ['navy-meta', 'navy', 'header meta (public research / pilot)'], ['white', 'navy', 'wordmark on the header'],
   ['bin0-text', 'bin0', 'state abbreviation on a zero-report tile'],

@@ -1,5 +1,6 @@
-// Dual-theme extension (Dec 2026): a dark theme and a header toggle on top of
-// the compact redesign. Checks the early initializer (public/static/js/theme.js:
+// Dual-theme extension (Dec 2026): a dark theme and a theme control on top of
+// the compact redesign; since the Dec 10 header rework the control is one
+// icon-only button in the footer that steps through System, Light and Dark. Checks the early initializer (public/static/js/theme.js:
 // system preference by default, explicit choice stored and winning, live
 // system changes until a choice is made, silent fallback without
 // localStorage), the translated toggle on every page in every language, the
@@ -47,18 +48,27 @@ function fakeWindow(o: FakeOpts = {}) {
     getAttribute: (k: string) => (k in attrs ? attrs[k]! : null),
   };
   const meta = { content: THEME_COLOR, setAttribute(_k: string, v: string) { this.content = v; } };
-  // The header theme control: <select id="themeSelect"> with system / light / dark.
-  const changes: Array<() => void> = [];
-  const select = {
-    value: 'system',
-    addEventListener: (type: string, fn: () => void) => { if (type === 'change') changes.push(fn); },
+  // The footer theme control: <button id="themeButton"> as the server renders it.
+  const clicks: Array<() => void> = [];
+  const battrs: Record<string, string> = {
+    'data-setting': 'system',
+    'data-label-system': 'Color theme: System',
+    'data-label-light': 'Color theme: Light',
+    'data-label-dark': 'Color theme: Dark',
+    'aria-label': 'Color theme: System',
+    title: 'Color theme: System',
+  };
+  const button = {
+    setAttribute: (k: string, v: string) => void (battrs[k] = v),
+    getAttribute: (k: string) => (k in battrs ? battrs[k]! : null),
+    addEventListener: (type: string, fn: () => void) => { if (type === 'click') clicks.push(fn); },
   };
   const docListeners: Array<() => void> = [];
   const document = {
     documentElement: html,
     readyState: o.readyState ?? 'loading',
     querySelector: (sel: string) => (sel === 'meta[name="theme-color"]' ? meta : null),
-    getElementById: (id: string) => (id === 'themeSelect' && document.readyState !== 'loading' ? select : null),
+    getElementById: (id: string) => (id === 'themeButton' && document.readyState !== 'loading' ? button : null),
     addEventListener: (type: string, fn: () => void) => { if (type === 'DOMContentLoaded') docListeners.push(fn); },
   };
   const store = new Map<string, string>();
@@ -81,12 +91,20 @@ function fakeWindow(o: FakeOpts = {}) {
     run() { vm.runInNewContext(SRC, win); },
     theme: () => html.getAttribute('data-theme'),
     /** The setting the control shows: "system", "light" or "dark". */
-    shown: () => select.value,
+    shown: () => battrs['data-setting'],
+    /** The control's accessible name and tooltip. */
+    label: () => [battrs['aria-label'], battrs.title],
     meta: () => meta.content,
     stored: () => store.get(KEY) ?? null,
     hasKey: () => store.has(KEY),
     domReady() { document.readyState = 'interactive'; docListeners.forEach((f) => f()); },
-    choose(v: 'system' | 'light' | 'dark') { select.value = v; changes.forEach((f) => f()); },
+    click() { clicks.forEach((f) => f()); },
+    /** Click the button until it shows v (it steps System, Light, Dark). */
+    choose(v: 'system' | 'light' | 'dark') {
+      for (let i = 0; i < 3 && battrs['data-setting'] !== v; i++) clicks.forEach((f) => f());
+      assert.equal(battrs['data-setting'], v, `the control reaches ${v}`);
+    },
+    tamper(v: string) { battrs['data-setting'] = v; },
     system(dark: boolean) { media.matches = dark; mq.forEach((f) => f({ matches: dark })); },
   };
 }
@@ -106,6 +124,7 @@ describe('theme.js: early initializer', () => {
     assert.equal(b.atHead, 'dark', 'set before first paint (while the document is still loading)');
     assert.equal(b.theme(), 'dark');
     assert.equal(b.shown(), 'system');
+    assert.deepEqual(b.label(), ['Color theme: System', 'Color theme: System']);
     assert.equal(b.meta(), THEME_COLOR_DARK);
   });
   it('with no saved choice, follows the system: light when the system is light', () => {
@@ -123,6 +142,7 @@ describe('theme.js: early initializer', () => {
     assert.equal(b.theme(), 'dark');
     assert.equal(b.meta(), THEME_COLOR_DARK);
     assert.equal(b.stored(), 'dark');
+    assert.deepEqual(b.label(), ['Color theme: Dark', 'Color theme: Dark'], 'the name follows the setting');
     b.choose('light');
     assert.equal(b.theme(), 'light');
     assert.equal(b.stored(), 'light');
@@ -130,6 +150,7 @@ describe('theme.js: early initializer', () => {
     const r = load({ systemDark: false, saved: 'dark' });
     assert.equal(r.atHead, 'dark');
     assert.equal(r.shown(), 'dark');
+    assert.deepEqual(r.label(), ['Color theme: Dark', 'Color theme: Dark']);
   });
   it('existing saved light/dark choices keep working and are shown as selected', () => {
     const light = load({ systemDark: true, saved: 'light' });
@@ -159,11 +180,18 @@ describe('theme.js: early initializer', () => {
     assert.equal(b.theme(), 'dark');
     assert.equal(b.shown(), 'system');
   });
-  it('ignores a value the control does not offer', () => {
-    const b = load({ systemDark: false, saved: 'dark' });
-    b.choose('sepia' as 'dark');
-    assert.equal(b.theme(), 'dark');
-    assert.equal(b.stored(), 'dark');
+  it('steps System, Light, Dark, System on each click, and ignores a setting the control does not offer', () => {
+    const b = load({ systemDark: true });
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) { b.click(); seen.push(`${b.shown()}:${b.theme()}:${b.stored()}`); }
+    assert.deepEqual(seen, ['light:light:light', 'dark:dark:dark', 'system:dark:null', 'light:light:light']);
+    // A tampered data-setting does not change what the next click does: it steps on from the real setting (Light).
+    const t = load({ systemDark: false, saved: 'light' });
+    t.tamper('sepia');
+    t.click();
+    assert.equal(t.shown(), 'dark');
+    assert.equal(t.theme(), 'dark');
+    assert.equal(t.stored(), 'dark');
   });
   it('follows live system changes while there is no explicit choice', () => {
     const b = load({ systemDark: false });
@@ -219,6 +247,8 @@ describe('theme.js: early initializer', () => {
     assert.equal(setting('light'), 'light');
     assert.equal(setting('dark'), 'dark');
     assert.equal(setting('x'), 'system');
+    const next = (b.win.STMTheme as { next: (s: string) => string }).next;
+    assert.deepEqual(['system', 'light', 'dark', 'sepia'].map(next), ['light', 'dark', 'system', 'system']);
   });
 });
 
@@ -237,7 +267,7 @@ describe('theme toggle and initializer on every page', () => {
   after(() => s.close());
 
   for (const lang of ['en', 'es', 'vi'] as const) {
-    it(`${lang}: theme.js loads early in <head> (not deferred), the System / Light / Dark control is translated and sits beside the report button`, async () => {
+    it(`${lang}: theme.js loads early in <head> (not deferred), the icon-only System / Light / Dark control is translated and sits in the footer beside the flags`, async () => {
       const L = LABELS[lang];
       for (const p of PAGES) {
         const url = p + (p.includes('?') ? '&' : '?') + `lang=${lang}`;
@@ -248,11 +278,20 @@ describe('theme toggle and initializer on every page', () => {
         assert.ok(head.indexOf('/static/js/theme.js') < head.indexOf('/static/js/lang.js'), url);
         assert.doesNotMatch(withoutGa4(text, url), /<script(?![^>]*\ssrc=)[^>]*>/i, `${url}: no inline <script> except the GA4 config`);
         assert.doesNotMatch(text, /\son[a-z]+="/i, `${url}: no inline handlers`);
-        const control = `<label class="theme-ctl hd-ctl"><span class="visually-hidden">${L.name}</span><span class="hd-ico" aria-hidden="true">◐</span><select id="themeSelect" class="theme-select"><option value="system" selected>${L.system}</option><option value="light">${L.light}</option><option value="dark">${L.dark}</option></select></label>`;
-        assert.ok(text.includes(control), `${url}: translated System / Light / Dark control, System selected before the script runs`);
-        assert.match(text, new RegExp(`<div class="head-actions">\\s*<details class="hd-drop lang-menu">[\\s\\S]*?</details>\\s*${control.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*<a class="btn btn-primary btn-report" href="/report[^"]*">${L.report}</a>\\s*</div>`), `${url}: in .head-actions with the CTA`);
-        assert.equal(text.match(/id="themeSelect"/g)?.length, 1, `${url}: one control`);
-        assert.ok(!text.includes('themeToggle'), `${url}: the old two-state toggle is gone`);
+        const named = (v: string) => `${L.name}: ${v}`;
+        const open = `<button type="button" id="themeButton" class="theme-ctl" data-setting="system" data-label-system="${named(L.system)}" data-label-light="${named(L.light)}" data-label-dark="${named(L.dark)}" aria-label="${named(L.system)}" title="${named(L.system)}">`;
+        assert.ok(text.includes(open), `${url}: translated System / Light / Dark names, System shown before the script runs`);
+        const button = text.slice(text.indexOf(open) + open.length, text.indexOf('</button>', text.indexOf(open)));
+        // Icon only: three decorative icons, one per setting, and no visible text.
+        assert.deepEqual([...button.matchAll(/<svg class="ti-(\w+)" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">/g)].map((m) => m[1]), ['system', 'light', 'dark'], url);
+        assert.equal(button.replace(/<svg[\s\S]*?<\/svg>/g, ''), '', `${url}: no text in the button`);
+        const footer = text.slice(text.indexOf('<footer'), text.indexOf('</footer>'));
+        assert.match(footer, new RegExp(`<div class="footer-prefs"><nav class="lang-switch" aria-label="[^"]+">[\\s\\S]*?</nav>${open.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?</button></div>`), `${url}: in the footer, beside the flags`);
+        const header = text.slice(text.indexOf('<header'), text.indexOf('</header>'));
+        assert.ok(!/theme-ctl|themeButton|<button|<select/.test(header), `${url}: not in the header`);
+        assert.match(header, new RegExp(`<div class="head-actions">\\s*<a class="btn btn-primary btn-report" href="/report[^"]*">${L.report}</a>\\s*</div>`), `${url}: the report button is in its place`);
+        assert.equal(text.match(/id="themeButton"/g)?.length, 1, `${url}: one control`);
+        assert.ok(!text.includes('themeToggle') && !text.includes('themeSelect'), `${url}: the old two-state toggle and the old select are gone`);
       }
     });
   }
@@ -341,7 +380,10 @@ describe('dark theme tokens (dual-theme kit)', () => {
   it('the theme control is hidden until theme.js sets data-theme', () => {
     assert.match(CSS, /\.theme-ctl \{ display: none;/);
     assert.match(CSS, /:root\[data-theme\] \.theme-ctl \{ display: inline-flex; \}/);
-    assert.ok(!/theme-toggle|theme-to-(dark|light)/.test(CSS), 'the old toggle rules are gone');
+    assert.ok(!/theme-toggle|theme-to-(dark|light)|theme-select/.test(CSS), 'the old toggle and select rules are gone');
+    // Each setting shows only its own icon.
+    assert.match(CSS, /\.theme-ctl svg \{ display: none;/);
+    assert.match(CSS, /\.theme-ctl\[data-setting="system"\] \.ti-system, \.theme-ctl\[data-setting="light"\] \.ti-light, \.theme-ctl\[data-setting="dark"\] \.ti-dark \{ display: block; \}/);
   });
   it('no -webkit-overflow-scrolling or flow-scroll in app.css', () => {
     assert.ok(!CSS.includes('flow-scroll'));
@@ -350,7 +392,7 @@ describe('dark theme tokens (dual-theme kit)', () => {
   const t = (n: string) => (n.startsWith('#') ? n : DARK[n]!);
   const TEXT: Array<[string, string, string]> = [
     ['text', 'canvas', 'body text'], ['text', 'surface', 'panels'], ['text', 'map-bg', 'map area'], ['text', '#1D3150', 'selected table row'],
-    ['text-2', 'canvas', 'meta'], ['text-2', 'surface', 'meta in panels'], ['text-2', 'tab-bg', 'inactive tab'], ['text-2', 'panel-head', 'panel index'], ['text-2', '#253549', 'hovered tab'],
+    ['text-2', 'canvas', 'meta'], ['text-2', 'surface', 'meta in panels'], ['text-2', 'tab-bg', 'inactive tab'], ['text-2', 'panel-head', 'panel index'], ['action-hover', '#253549', 'hovered tab'],
     ['action', 'canvas', 'links'], ['action', 'surface', 'links in panels'], ['action-hover', 'surface', 'hovered links'], ['action', '#1D3150', 'link in selected row'],
     ['#B5D3FF', 'tab-active', 'current tab'], ['#A9CDFF', 'seg-active', 'current view switch'], ['text', 'tint-blue', 'detail panel'], ['text', 'tint', 'samples'],
     ['#FFFFFF', '#2458B5', 'primary button'], ['#FFFFFF', '#194795', 'hovered primary button'], ['#FFFFFF', '#B02A2A', 'danger button'],
@@ -358,12 +400,12 @@ describe('dark theme tokens (dual-theme kit)', () => {
     ['action', 'tint-blue', 'source-confirmed badge'], ['text-2', 'tint', 'pending-review badge'],
     ['#E5C891', '#30291D', 'note-warn'], ['#B6C6DA', '#1D2B3A', 'tag'], ['#A9CDFF', '#20344E', 'step number'], ['#C9B8FF', '#241F38', 'status mark'],
     ['#8BD3AE', 'surface', 'status / check marks'], ['teal-text', 'surface', 'teal icon'],
-    ['#D5E2F4', 'navy', 'theme toggle'], ['#AEBFD4', 'navy', 'header meta'], ['#FFFFFF', 'navy', 'wordmark'],
+    ['text-2', 'canvas', 'theme control icon'], ['#AEBFD4', 'navy', 'header meta'], ['#FFFFFF', 'navy', 'wordmark'],
   ];
   const NON_TEXT: Array<[string, string, string]> = [
     ['outline', 'surface', 'input borders'], ['outline', 'canvas', 'input borders on canvas'],
     ['focus', 'surface', 'focus ring'], ['focus', 'canvas', 'focus ring on canvas'], ['focus', 'tab-bg', 'focus in a tab'], ['focus', 'tab-active', 'focus in current tab'],
-    ['err', 'surface', 'invalid field border'], ['action', 'tab-active', 'current tab top bar'], ['#62758E', 'navy', 'theme toggle border'],
+    ['err', 'surface', 'invalid field border'], ['action', 'tab-active', 'current tab top bar'], ['outline', 'canvas', 'theme control border'],
   ];
   for (const [fg, bg, where] of TEXT) {
     it(`dark text ${fg} on ${bg} >= 4.5:1 (${where})`, () => {
@@ -377,8 +419,10 @@ describe('dark theme tokens (dual-theme kit)', () => {
       assert.ok(r >= 3, `${t(fg)} vs ${t(bg)} = ${r.toFixed(2)}:1`);
     });
   }
-  it('light header: the toggle text and border meet AA on the light navy too', () => {
-    assert.ok(contrast('#D5E2F4', LIGHT.navy!) >= 4.5);
-    assert.ok(contrast('#62758E', LIGHT.navy!) >= 3);
+  it('light footer: the theme control icon and border meet AA on the light canvas too (and the hovered icon on the surface)', () => {
+    assert.match(CSS, /\.theme-ctl \{[^}]*color: var\(--text-2\);[^}]*border: 1px solid var\(--outline\);/);
+    assert.ok(contrast(LIGHT['text-2']!, LIGHT.canvas!) >= 4.5);
+    assert.ok(contrast(LIGHT.text!, LIGHT.surface!) >= 4.5);
+    assert.ok(contrast(LIGHT.outline!, LIGHT.canvas!) >= 3);
   });
 });

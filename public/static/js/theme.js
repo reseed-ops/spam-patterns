@@ -1,23 +1,21 @@
-// Light / dark theme, and the header's drop-down controls. Loaded (not
-// deferred) in every page's head, right after the stylesheet, so the theme is
-// set before first paint. It is a file, not an inline <script>, because the
-// CSP allows scripts from 'self' only.
+// Light / dark theme. Loaded (not deferred) in every page's head, right after
+// the stylesheet, so the theme is set before first paint. It is a file, not an
+// inline <script>, because the CSP allows scripts from 'self' only.
 //
 // - With no saved choice the page follows the operating system
 //   (prefers-color-scheme), including live changes while it is open.
-// - The header theme control (#themeSelect) offers System, Light and Dark and
-//   shows the current setting. Light or Dark is stored on this device in
+// - The footer theme control (#themeButton) is one icon-only button that steps
+//   through System, Light and Dark, and shows the current setting (its
+//   data-setting picks the icon). Light or Dark is stored on this device in
 //   localStorage under "spam-patterns-theme" ("light" or "dark"), and from
 //   then on wins over the system setting. System removes the stored value, so
 //   the page follows the system again. Nothing is sent anywhere.
 // - If localStorage is unavailable the page follows the system setting, and the
 //   control still works for the current page; errors are swallowed.
-// - The control's labels come from the server in the page language. This file
-//   only sets data-theme on <html>, the control's value, and the theme-color
-//   meta.
-// - The header's language and Menu drop-downs (<details class="hd-drop">) work
-//   without this file; it only closes an open one on Escape or a click
-//   outside it, and closes the others when one opens.
+// - The control's names come from the server in the page language
+//   (data-label-system, -light, -dark). This file only sets data-theme on
+//   <html>, the control's data-setting, aria-label and title, and the
+//   theme-color meta.
 //
 // Exposed as window.STMTheme for test/theme.test.ts.
 (function (root) {
@@ -42,8 +40,15 @@
   function setting(saved) {
     return saved === 'light' || saved === 'dark' ? saved : 'system';
   }
+  // The settings the control steps through, in order (THEME_CHOICES in src/html.ts).
+  var ORDER = ['system', 'light', 'dark'];
+  // The setting after v; anything unknown starts again at System.
+  function next(v) {
+    var i = ORDER.indexOf(v);
+    return i < 0 ? 'system' : ORDER[(i + 1) % ORDER.length];
+  }
 
-  root.STMTheme = { KEY: KEY, COLOR: COLOR, decide: decide, readSaved: readSaved, setting: setting };
+  root.STMTheme = { KEY: KEY, COLOR: COLOR, ORDER: ORDER, decide: decide, readSaved: readSaved, setting: setting, next: next };
 
   var doc = root.document;
   if (!doc || !doc.documentElement) return;
@@ -81,36 +86,26 @@
     } catch (e) { /* not remembered; works for this page */ }
   }
 
-  function bindDrops() {
-    if (!doc.querySelectorAll) return;
-    var drops = Array.prototype.slice.call(doc.querySelectorAll('details.hd-drop'));
-    if (!drops.length) return;
-    drops.forEach(function (d) {
-      d.addEventListener('toggle', function () {
-        if (d.open) drops.forEach(function (o) { if (o !== d) o.open = false; });
-      });
-    });
-    doc.addEventListener('click', function (e) {
-      drops.forEach(function (d) { if (d.open && !d.contains(e.target)) d.open = false; });
-    });
-    doc.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      drops.forEach(function (d) {
-        if (!d.open) return;
-        d.open = false;
-        var sum = d.querySelector('summary');
-        if (sum && d.contains(doc.activeElement)) sum.focus();
-      });
-    });
+  var button = null;
+  // Show the current setting: its icon (data-setting) and its name.
+  function show() {
+    if (!button) return;
+    button.setAttribute('data-setting', choice);
+    var label = button.getAttribute('data-label-' + choice);
+    if (label) {
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
+    }
   }
 
   function bind() {
-    var sel = doc.getElementById('themeSelect');
-    if (sel) {
-      sel.value = choice;
-      sel.addEventListener('change', function () { choose(sel.value); });
-    }
-    bindDrops();
+    button = doc.getElementById('themeButton');
+    if (!button) return;
+    show();
+    button.addEventListener('click', function () {
+      choose(next(choice));
+      show();
+    });
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', bind);
   else bind();

@@ -13,8 +13,10 @@ function footerOf(html: string): string {
   return html.slice(html.indexOf('<nav aria-label="Footer">'), html.indexOf('</footer>'));
 }
 function mainNavsOf(html: string): string {
-  // The header minus its language menu, whose ?lang= links point at this page.
-  return html.slice(html.indexOf('<header'), html.indexOf('</header>')).replace(/<details class="hd-drop lang-menu">[\s\S]*?<\/details>/, '');
+  // The header: no language menu any more (its ?lang= links pointed at this page), only the tabs and the report button.
+  const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  assert.ok(!/lang-menu|hreflang=/.test(header), 'no language links in the header');
+  return header;
 }
 
 describe('/scams guide', () => {

@@ -7,7 +7,6 @@ export const DICT_CORE: Dict = {
   Language: { es: 'Idioma', vi: 'Ngôn ngữ' },
   'Skip to content': { es: 'Ir al contenido', vi: 'Chuyển đến nội dung' },
   Main: { es: 'Principal', vi: 'Chính' },
-  'Main (mobile)': { es: 'Principal (móvil)', vi: 'Chính (di động)' },
   Footer: { es: 'Pie de página', vi: 'Chân trang' },
   Overview: { es: 'Resumen', vi: 'Tổng quan' },
   Patterns: { es: 'Patrones', vi: 'Các mẫu' },
@@ -17,8 +16,7 @@ export const DICT_CORE: Dict = {
   Privacy: { es: 'Privacidad', vi: 'Quyền riêng tư' },
   'Public research / pilot': { es: 'Investigación pública / piloto', vi: 'Nghiên cứu công khai / thí điểm' },
   'Report a spam text': { es: 'Reportar un mensaje de spam', vi: 'Báo cáo tin nhắn rác' },
-  Menu: { es: 'Menú', vi: 'Danh mục' },
-  // theme control: System (follow the device), Light, Dark
+  // theme control (footer): System (follow the device), Light, Dark
   'Color theme': { es: 'Tema de color', vi: 'Màu giao diện' },
   System: { es: 'Sistema', vi: 'Theo máy' },
   Dark: { es: 'Oscuro', vi: 'Tối' },

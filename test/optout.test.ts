@@ -307,11 +307,11 @@ describe('/opt-out page', () => {
     assert.ok((SITEMAP_PATHS as readonly string[]).includes('/opt-out'));
     assert.ok(SITEMAP_XML.includes('<loc>https://spampatterns.com/opt-out</loc>'));
     const { text } = await get(s.base, '/opt-out');
-    // Selected once in the tab strip and once in the narrow-screen Menu (the same destinations).
+    // Selected once, in the tab row (there is no Menu repeating the destinations).
     const tabs = text.slice(text.indexOf('<nav class="nav-tabs"'), text.indexOf('</nav>', text.indexOf('<nav class="nav-tabs"')));
-    const menu = text.slice(text.indexOf('<details class="hd-drop nav-menu">'), text.indexOf('</details>', text.indexOf('<details class="hd-drop nav-menu">')));
-    for (const nav of [tabs, menu]) assert.equal(nav.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 1);
-    assert.equal(text.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 2);
+    assert.equal(tabs.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 1);
+    assert.ok(!text.includes('nav-menu'), 'no Menu');
+    assert.equal(text.match(/<a href="\/opt-out" aria-current="page">Opt out &amp; resources<\/a>/g)?.length, 1);
     const before = JSON.parse((await get(s.base, '/stats')).text) as { pages: Record<string, number> };
     await get(s.base, '/opt-out');
     const after = JSON.parse((await get(s.base, '/stats')).text) as { pages: Record<string, number> };
