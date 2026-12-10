@@ -167,8 +167,24 @@ describe('browser: header, tabs and footer controls (UX review 5 and 7)', { skip
     return problems;
   };
 
+  // Every main-nav tab is square (no rounded corner) and 32px tall; the current tab keeps its 3px blue (#2458B5) top bar.
+  const tabShape = async (page: any) => {
+    const shapes: { h: number; radius: string; current: boolean; shadow: string }[] = await page.$$eval('.nav-tabs a', (as: any[]) => as.map((a) => {
+      const cs = (globalThis as any).getComputedStyle(a);
+      return { h: a.getBoundingClientRect().height, radius: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomLeftRadius, cs.borderBottomRightRadius].join(' '), current: a.hasAttribute('aria-current'), shadow: cs.boxShadow };
+    }));
+    assert.equal(shapes.length, 5);
+    for (const t of shapes) {
+      assert.equal(t.radius, '0px 0px 0px 0px', 'square tab corners');
+      assert.equal(t.h, 32, `tab height ${t.h}px`);
+    }
+    const cur = shapes.filter((t) => t.current);
+    assert.equal(cur.length, 1, 'one current tab');
+    assert.match(cur[0]!.shadow, /^rgb\(36, 88, 181\) 0px 3px 0px 0px inset$/, `current tab top bar: ${cur[0]!.shadow}`);
+  };
+
   for (const lang of LANGS) {
-    it(`390px (${lang}): header no taller than 133px, plain tabs always shown (no Menu), report button kept, controls in the footer, nothing overflows`, async () => {
+    it(`390px (${lang}): header no taller than 133px, plain square 32px tabs always shown (no Menu), report button kept, controls in the footer, nothing overflows`, async () => {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
       const page = await context.newPage();
       const problems = watch(page);
@@ -176,6 +192,7 @@ describe('browser: header, tabs and footer controls (UX review 5 and 7)', { skip
       const h: number = await page.evaluate('document.querySelector(".site-header").getBoundingClientRect().height');
       assert.ok(h <= 133, `header ${h}px at 390px`);
       assert.equal(await page.isVisible('.nav-tabs'), true, 'tab row shown');
+      await tabShape(page);
       assert.equal(await page.locator('.site-header details, .site-header select, .site-header button, .nav-menu, .lang-menu').count(), 0, 'no Menu, language menu or theme control in the header');
       assert.equal(await page.isVisible('.site-header .btn-report'), true, 'report button visible');
       // Every tab is reachable: the row scrolls sideways inside itself, so the last tab can be brought into view.
@@ -193,13 +210,14 @@ describe('browser: header, tabs and footer controls (UX review 5 and 7)', { skip
     });
   }
 
-  it('desktop: the tab row shows and there is no Menu; the footer flags switch language', async () => {
+  it('desktop: the tab row shows with square 32px tabs and there is no Menu; the footer flags switch language', async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
     const page = await context.newPage();
     const problems = watch(page);
     await page.goto(s.base + '/data');
     assert.equal(await page.isVisible('.nav-tabs'), true);
     assert.equal(await page.locator('.nav-menu, .lang-menu, .site-header details').count(), 0);
+    await tabShape(page);
     await Promise.all([page.waitForNavigation(), page.click('.site-footer .lang-switch a[hreflang="vi"]')]);
     assert.equal(new URL(page.url()).search, '?lang=vi');
     assert.equal(await page.getAttribute('html', 'lang'), 'vi');

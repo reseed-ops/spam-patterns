@@ -143,7 +143,7 @@ describe('main nav: plain tabs', () => {
     assert.match(text, /<nav aria-label="Footer"><a href="\/privacy">Privacy &amp; threat model<\/a>/);
   });
 
-  it('CSS: plain-tab spec (row, gap, padding, type, borders, rounded corners, colours, top bar) and no stretching or pills', () => {
+  it('CSS: plain-tab spec (row, gap, padding, type, borders, square corners, colours, top bar) and no stretching or pills', () => {
     assert.match(css, /--tab-bg: #F3F5F8; --tab-active: #E0EBFC; --tab-border: #A9BFDF;/);
     assert.match(css, /--navy: #152334;/);
     const nav = rule('.nav-tabs');
@@ -151,7 +151,7 @@ describe('main nav: plain tabs', () => {
     const row = rule('.nav-row');
     for (const d of ['display: flex', 'gap: 4px', 'align-items: flex-end', 'padding-top: 8px', 'overflow-x: auto']) assert.ok(row.includes(d), d);
     const tab = rule('.nav-tabs a');
-    for (const d of ['flex: none', 'display: inline-flex', 'min-height: 44px', 'padding: 8px 16px', 'background: var(--tab-bg)', 'border: 1px solid var(--divider)', 'border-bottom: 0', 'border-radius: 12px 12px 0 0', 'font-size: 15px', 'font-weight: 650', 'line-height: 1.4', 'white-space: nowrap']) {
+    for (const d of ['flex: none', 'display: inline-flex', 'min-height: 32px', 'padding: 5px 12px', 'background: var(--tab-bg)', 'border: 1px solid var(--divider)', 'border-bottom: 0', 'border-radius: 0', 'font-size: 15px', 'font-weight: 650', 'line-height: 1.4', 'white-space: nowrap']) {
       assert.ok(tab.includes(d), d);
     }
     assert.match(rule('.nav-tabs a:hover'), /color: var\(--action-hover\); background: var\(--surface\)/);
@@ -159,7 +159,9 @@ describe('main nav: plain tabs', () => {
     for (const d of ['color: var(--action)', 'background: var(--tab-active)', 'box-shadow: inset 0 3px 0 var(--action)']) {
       assert.ok(active.includes(d), d);
     }
-    assert.match(css, /@media \(max-width: 899px\) \{ \.nav-tabs a \{ font-size: 14px; padding: 8px 14px; \} \}/);
+    assert.match(css, /@media \(max-width: 899px\) \{ \.nav-tabs a \{ font-size: 14px; padding: 5px 11px; \} \}/);
+    // Square and short: no rounded corners and no 44px height left on any main-nav tab rule.
+    assert.ok(!/\.nav-tabs a[^{]*\{[^}]*(border-radius: (?!0;)|min-height: 44px)/.test(css), 'no rounded or 44px nav tabs');
     assert.match(css, /\.nav-tabs a:focus-visible \{/);
     assert.ok(!/border-radius: 2px 2px 0 0|var\(--strip\)/.test(css), 'no folder-tab corners or grey strip left');
     assert.match(css, /\.header-row \{[^}]*min-height: 58px/);

@@ -62,8 +62,8 @@ p { margin: 0 0 10px; }
 .site-header :focus-visible { box-shadow: 0 0 0 2px var(--navy); outline-color: #fff; }
 .head-actions { display: flex; align-items: center; gap: 8px; }
 
-/* main navigation: plain tabs (the Nov 2026 tab style, before the folder-tab
-   redesign), always shown, no Menu. Rounded-top tabs, 44px tall, with 15px
+/* main navigation: plain tabs, always shown, no Menu. Square tabs (no
+   rounded corners), 32px tall like the .tabs view switcher, with 15px
    labels; the tab for the current section carries aria-current ("page" on the
    tab's own page, "location" on a page inside its section) and a 3px top bar.
    Where the five tabs do not fit, the row scrolls sideways inside itself;
@@ -72,13 +72,13 @@ p { margin: 0 0 10px; }
 .nav-row { display: flex; gap: 4px; align-items: flex-end; padding-top: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 /* end spacer: scrolled to the end, the last tab keeps the side margin instead of touching the screen edge */
 .nav-row::after { content: ""; flex: 0 0 10px; }
-.nav-tabs a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; color: var(--text-2); background: var(--tab-bg); border: 1px solid var(--divider); border-bottom: 0; border-radius: 12px 12px 0 0; font-size: 15px; font-weight: 650; line-height: 1.4; text-decoration: none; white-space: nowrap; }
+.nav-tabs a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 5px 12px; color: var(--text-2); background: var(--tab-bg); border: 1px solid var(--divider); border-bottom: 0; border-radius: 0; font-size: 15px; font-weight: 650; line-height: 1.4; text-decoration: none; white-space: nowrap; }
 .nav-tabs a:hover { color: var(--action-hover); background: var(--surface); text-decoration: none; }
 .nav-tabs a[aria-current] { color: var(--action); background: var(--tab-active); box-shadow: inset 0 3px 0 var(--action); }
 .nav-tabs a[aria-current]:hover { color: var(--action); background: var(--tab-active); }
 .nav-tabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; box-shadow: none; }
 .nav-tabs a[aria-current]:focus-visible { box-shadow: inset 0 3px 0 var(--action); }
-@media (max-width: 899px) { .nav-tabs a { font-size: 14px; padding: 8px 14px; } }
+@media (max-width: 899px) { .nav-tabs a { font-size: 14px; padding: 5px 11px; } }
 /* 800px and narrower: the pilot meta is hidden and the header stays one row;
    a long report label (Spanish) wraps inside the button instead of pushing it
    to a row of its own. */
